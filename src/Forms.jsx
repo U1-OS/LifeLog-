@@ -22,7 +22,7 @@ if(k==='editprofile'&&modal.targetProfile){const tp=modal.targetProfile;content=
 if(k==='deleteprofile'&&modal.targetProfile){const tp=modal.targetProfile;content=<AsyncForm button="Delete profile" save={async()=>{await save('profile-delete',{profile:tp.id},`${tp.name} deleted`);const next=state.profiles.find(x=>x.id!==tp.id);if(next)selectProfile(next.id);}}><p>Delete <strong>{tp.name}</strong> and its care entries from this local workspace? This cannot be undone.</p></AsyncForm>;}
  if(k==='avatar')content=<AsyncForm button="Save avatar" save={()=>save('avatar',{avatar,profile:modal.profile},'Avatar updated')}><p className="contextline">{modal.profile?p.name:state.me.name}</p><div className="avatar-grid" role="group" aria-label="Built-in avatars">{avatars.map(item=><button type="button" key={item.id} aria-pressed={avatar===item.id} onClick={()=>setAvatar(item.id)}><Avatar id={item.id}/><small>{item.label}</small></button>)}</div></AsyncForm>;
  if(k==='logpicker')content=<LogPicker pregnancy={p.kind==='pregnancy'} choose={type=>setModal({kind:'entry',type})}/>;
- if(k==='entry'||k==='editentry')content=<EntryEditor modal={modal} p={p} save={save} linkedDoctors={(state.doctors||[]).filter(d=>d.profile===p.id)}/>;
+ if(k==='entry'||k==='editentry')content=<EntryEditor modal={modal} p={p} save={save} entries={state.entries.filter(row=>row.profile===p.id)} linkedDoctors={(state.doctors||[]).filter(d=>d.profile===p.id)}/>;
  if(k==='removeentry')content=<AsyncForm button="Remove entry" save={()=>save('entry-hide',{profile:p.id,id:modal.entry.id,revision:modal.entry.revision??0},'Entry removed. Restore it from the timeline.')}>
    <p>You can restore this entry from Recently removed in the timeline.</p>
  </AsyncForm>;

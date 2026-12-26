@@ -52,7 +52,7 @@ export default function AssistantDock({p,entries,reminders,page,go,openEntry,sta
   function ask(question){
     const text=question.trim();
     if(!text)return;
-    const result=answer(text,p,entries,reminders,chat,state.handoffSeen?.[p.id]);
+    const result=answer(text,p,entries,reminders,chat,state.handoffSeen?.[p.id],{sleepTimer:state.sleepTimers?.[p.id]});
     setChat(previous=>[...previous,{question:text,result}].slice(-12));
     setInput('');
     if(speakReply&&!speakLocal(result.text))setVoiceNote('No local English voice available. The answer is shown below.');

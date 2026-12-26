@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import {recordAudit} from './store.js';
 import {fields,str,choice,instant,profileDate,entry,fail} from './validation.js';
-import {nextDue,sleepFeedOptions,sleepHealthOptions} from '../src/domain.js';
+import {kinds,nextDue,sleepFeedOptions,sleepHealthOptions} from '../src/domain.js';
 import {amendEntry} from './entryHistory.js';
+import {sessionSides,switchSide} from './feedSession.js';
 import {DOCTOR_ROLES} from '../src/australianDoctors.js';
 
 export function writeCareRecord({store,path,b,m,members,canAccessProfile}){
@@ -45,11 +46,14 @@ export function writeCareRecord({store,path,b,m,members,canAccessProfile}){
    const side=choice(b.side,['left','right','both']);
    s.feedTimers??={};
    const existing=s.feedTimers[p.id];
-   if(existing&&existing.kind===kind){
-     existing.side=side;
-   }else{
-     s.feedTimers[p.id]={id:randomUUID(),at:new Date().toISOString(),by:m.name,kind,side};
-   }
+   const now=new Date().toISOString();
+   if(existing&&existing.kind!==kind)fail(409,'Finish the '+(existing.kind==='pump'?'pumping':'nursing')+' session first.');
+   if(existing)switchSide(existing,side,now);
+   else s.feedTimers[p.id]={id:randomUUID(),at:now,by:m.name,kind,side,sideAt:now,sides:{}};
+ }
+ else if(path==='/api/feed-cancel'){
+   fields(b,['profile','id']);
+   if(s.feedTimers?.[p.id]?.id===b.id)delete s.feedTimers[p.id];
  }
  else if(path==='/api/feed-end'){
    fields(b,['profile','id','value']);
@@ -57,14 +61,16 @@ export function writeCareRecord({store,path,b,m,members,canAccessProfile}){
    if(!timer||timer.id!==b.id)return;
    if(s.entries.length>=50000)fail(400,'Local demo capacity reached.');
    const at=new Date().toISOString();
-   const minutes=Math.max(1,Math.round((Date.parse(at)-Date.parse(timer.at))/60000));
-   const value=timer.kind==='pump'?(Number.isFinite(b.value)&&b.value>0?b.value:minutes):minutes;
-   const sideLabel=timer.side==='left'?'Left side':timer.side==='right'?'Right side':'Both sides';
+   const elapsed=Math.max(1,Math.round((Date.parse(at)-Date.parse(timer.at))/60000));
+   // Minutes are never a volume, so a pumping session needs the amount expressed.
+   if(timer.kind==='pump'&&!(Number.isFinite(b.value)&&b.value>0&&b.value<=kinds.pump.max))fail(400,'Enter the volume expressed in mL.');
+   const {side,detail,lastSide}=sessionSides(timer,at);
    entryId=randomUUID();
    s.entries.push({
-     id:entryId,profile:p.id,type:timer.kind,at,recordedAt:at,value,
-     detail:sideLabel+(timer.kind==='pump'?' · '+minutes+' min':''),
-     by:m.name,startedAt:timer.at,startedBy:timer.by,side:timer.side,
+     id:entryId,profile:p.id,type:timer.kind,at,recordedAt:at,
+     value:timer.kind==='pump'?b.value:Math.min(kinds.breastfeed.max,elapsed),
+     detail:detail+(timer.kind==='pump'?' · '+elapsed+' min':''),
+     by:m.name,startedAt:timer.at,startedBy:timer.by,side,lastSide,
    });
    delete s.feedTimers[p.id];
  }

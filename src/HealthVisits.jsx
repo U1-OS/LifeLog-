@@ -2,7 +2,9 @@ import React, {useState} from 'react';
 import {ArrowUpRight, Building2, CalendarDays, Check, Globe, MapPin, Phone, Plus, Search, Stethoscope, Syringe, Trash2, UserPlus} from 'lucide-react';
 import {ActivityRow, Empty, Tile} from './ui.jsx';
 import {PlannerRows} from './Dashboard.jsx';
-import {guides} from './domain.js';
+import {guides,profileInfo} from './domain.js';
+import ImmunisationGuide from './ImmunisationGuide.jsx';
+import './care-now.css';
 import {getRegionalHealthAlerts,loadLocalePrefs,REGIONS} from './regionConfig.js';
 import {
   DOCTOR_ROLES,
@@ -107,13 +109,18 @@ export default function HealthVisits({reminders, entries, setModal, add, canEdit
   }
 
   return <div className="stack">
-    <section className="health-family-banner" aria-label="Family care welcome">
-      <div>
-        <span className="pill">Family Care Directory · {region.name}</span>
-        <h2>Trusted hospitals, doctors &amp; family health alerts</h2>
-        <p>Keep your paediatrician, GP, midwife, and local children’s hospitals one tap away — encrypted inside {p.name}’s private care space.</p>
+    {tracks.map(({name, type, category, icon}) => <section className="card stack" key={type}>
+      <div className="spread"><div className="control-label"><Tile icon={icon} colour={type === 'vaccine' ? 'mint' : 'blue'}/><div><h2>{name}</h2><p className="contextline">{p.name}</p></div></div>
+        {canEdit && <div className="wrap">
+          <button className="btn" onClick={() => setModal({kind: 'reminder', category})}><Plus size={15}/>Set {type === 'vaccine' ? 'immunisation' : 'appointment'} reminder</button>
+          <button className="btn" onClick={() => add(type)}>Log {type === 'vaccine' ? 'immunisation' : 'visit'}</button>
+        </div>}
       </div>
-    </section>
+      <div><h3>Upcoming</h3><PlannerRows rows={reminders.filter(r => r.category === category && !r.done)} onOpen={openRem}/></div>
+      <div><h3>Recorded history</h3>{entries.some(e => e.type === type) ? entries.filter(e => e.type === type).slice(0, 12).map(e => <ActivityRow key={e.id} entry={e} open={openEntry} showDate/>) : <Empty>No entries recorded.</Empty>}</div>
+      {type === 'vaccine' && <a href={guides.vaccine} className="link" target="_blank" rel="noreferrer">Australian National Immunisation Program <ArrowUpRight size={14}/></a>}
+    </section>)}
+    {p.kind === 'born' && region.code === 'AU' && (profileInfo(p).months ?? 0) < 60 && <ImmunisationGuide {...{p, canEdit, setModal}}/>}
     <section className="card stack" aria-label="Regional health alerts">
       <div className="spread">
         <h2>Health alerts &amp; advisories ({region.name})</h2>
@@ -287,16 +294,5 @@ export default function HealthVisits({reminders, entries, setModal, add, canEdit
       </> : <Empty>No built-in hospitals or helplines match “{doctorQuery || suburb}”. Use HotDoc, healthdirect or Maps above, or click “Link” to save your doctor directly.</Empty>}
     </section>
 
-    {tracks.map(({name, type, category, icon}) => <section className="card stack" key={type}>
-      <div className="spread"><div className="control-label"><Tile icon={icon} colour={type === 'vaccine' ? 'mint' : 'blue'}/><div><h2>{name}</h2><p className="contextline">{p.name}</p></div></div>
-        {canEdit && <div className="wrap">
-          <button className="btn" onClick={() => setModal({kind: 'reminder', category})}><Plus size={15}/>Set {type === 'vaccine' ? 'immunisation' : 'appointment'} reminder</button>
-          <button className="btn" onClick={() => add(type)}>Log {type === 'vaccine' ? 'immunisation' : 'visit'}</button>
-        </div>}
-      </div>
-      <div><h3>Upcoming</h3><PlannerRows rows={reminders.filter(r => r.category === category && !r.done)} onOpen={openRem}/></div>
-      <div><h3>Recorded history</h3>{entries.some(e => e.type === type) ? entries.filter(e => e.type === type).slice(0, 12).map(e => <ActivityRow key={e.id} entry={e} open={openEntry} showDate/>) : <Empty>No entries recorded.</Empty>}</div>
-      {type === 'vaccine' && <a href={guides.vaccine} className="link" target="_blank" rel="noreferrer">Australian National Immunisation Program <ArrowUpRight size={14}/></a>}
-    </section>)}
   </div>;
 }

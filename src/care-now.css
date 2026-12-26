@@ -1,0 +1,70 @@
+/* Today: the state of care and one-tap logging, before anything decorative. */
+.care-now{display:grid;gap:12px;margin-bottom:18px;container-type:inline-size}
+.care-now-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.care-now-bar h2{margin:0;font-size:22px}
+.care-now-when{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border:1px solid var(--border);border-radius:13px;background:var(--paper)}
+.care-now-when button{min-height:36px;padding:4px 12px;border:0;border-radius:10px;background:transparent;color:var(--sub);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.care-now-when button:hover{background:var(--tint)}
+.care-now-when button[aria-pressed=true]{background:var(--accent);color:var(--paper)}
+.care-now-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.care-now-card{--tone:#ba89ff;display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--border);border-radius:18px;background:color-mix(in srgb,var(--tone) 9%,var(--paper))}
+.care-now-feed,.care-now-breastfeed{--tone:#2cd6bb}
+.care-now-nappy{--tone:#66a9f5}
+.care-now-appointment,.care-now-note-card{--tone:#ff977b}
+.care-now-card.is-live{border-color:var(--accent)}
+.care-now-head{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.care-now-head>.tile{flex:none}
+.care-now-status{position:relative;display:grid;gap:2px;flex:1;min-width:0;padding:0 18px 0 0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
+button.care-now-status{cursor:pointer}
+button.care-now-status:hover strong{text-decoration:underline;text-underline-offset:3px}
+.care-now-status>svg{position:absolute;right:0;top:3px;color:var(--accent)}
+.care-now-title{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.care-now-status strong{font-family:var(--display);font-size:22px;line-height:1.15;letter-spacing:-.03em;overflow-wrap:anywhere}
+.care-now-status small{font-size:12.5px;line-height:1.4;color:var(--sub);overflow-wrap:anywhere}
+.care-now-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:auto}
+:root .app .care-now-actions .btn{min-height:44px;padding:6px 12px;font-size:13.5px;background:var(--paper)}
+:root .app .care-now-actions .btn:hover:not(:disabled){background:var(--tint)}
+:root .app .care-now-actions .btn.is-suggested{border-color:var(--accent);background:var(--tint);color:var(--ink)}
+.care-now-label{flex-basis:100%;font-size:12.5px;color:var(--sub)}
+.care-now-notes{display:grid;gap:8px}
+.care-now-notes:empty{display:none}
+.care-now-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--paper);font-size:14px}
+.care-now-note>svg{flex:none;color:var(--accent)}
+.care-now-note>span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.care-now-note .link{min-height:32px}
+.care-now-note.is-warning{border-color:color-mix(in srgb,#d9822b 60%,var(--border));background:color-mix(in srgb,#d9822b 10%,var(--paper))}
+.entry-more>summary{cursor:pointer;font-weight:600;padding:8px 0}
+@container (max-width:920px){.care-now-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:460px){
+  .care-now-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  .care-now-when{width:100%}
+  .care-now-when button{flex:1;padding-inline:4px;min-height:44px}
+}
+
+/* Feeding lab */
+.feed-pattern ol,.nip-guide ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.feed-pattern li,.feed-pattern-axis{display:grid;grid-template-columns:64px minmax(0,1fr) 170px;gap:12px;align-items:center}
+.feed-pattern li small{color:var(--sub);font-size:13px}
+.feed-pattern-axis{display:flex;justify-content:space-between;margin:0 182px 0 76px;font-size:12px;color:var(--sub)}
+.feed-pattern-lane{position:relative;height:36px;border-radius:10px;background:repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 25%),var(--bg)}
+.feed-pattern-lane button{position:absolute;top:5px;width:26px;height:26px;margin-left:-13px;padding:0;border:0;background:transparent;cursor:pointer}
+.feed-pattern-lane button::after,.feed-pattern-key i{content:"";display:block;width:14px;height:14px;margin:6px;border-radius:50%;background:#128a78;box-shadow:0 0 0 2px var(--paper)}
+.feed-pattern-lane button.is-breastfeed::after,.feed-pattern-key .is-breastfeed{border-radius:4px;background:#8b5bd6}
+.feed-pattern-lane button:hover::after{transform:scale(1.25)}
+.feed-pattern-key{display:flex;gap:14px;font-size:13px;color:var(--sub)}
+.feed-pattern-key span{display:flex;align-items:center}
+.nursing-sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nursing-sides .btn{display:grid;justify-items:center;gap:2px;min-height:58px}
+.nursing-sides small{font-variant-numeric:tabular-nums}
+/* Health visits */
+.nip-guide li{display:grid;grid-template-columns:90px 110px minmax(0,1fr);gap:4px 14px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;font-size:14px}
+.nip-guide li small{color:var(--sub);font-size:13px}
+.nip-guide li[data-status=reached]{border-color:transparent;color:var(--sub)}
+.nip-guide li[data-status=next]{border-color:var(--accent);background:var(--tint)}
+@media(max-width:700px){
+  .feed-pattern li{grid-template-columns:50px minmax(0,1fr);gap:4px 10px}
+  .feed-pattern li small{grid-column:2}
+  .feed-pattern-axis{margin:0 0 0 60px;font-size:10px}
+  .nip-guide li{grid-template-columns:auto 1fr}
+  .nip-guide li span{grid-column:1/-1}
+}

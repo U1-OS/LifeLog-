@@ -33,7 +33,10 @@ export function computeParentStats(entries, today = localDay()) {
   const prevMl7 = prevDays.reduce((s, d) => s + d.feedMl, 0);
   const prevSleep7 = prevDays.reduce((s, d) => s + d.sleepMin, 0);
 
-  const daysWithFeed = days7.filter(d => d.feedMl > 0);
+  // Today is still in progress, so it only counts when there is no complete day to compare.
+  const recorded = days7.filter(d => d.feedMl > 0);
+  const completeDays = recorded.filter(d => d.day !== today);
+  const daysWithFeed = completeDays.length ? completeDays : recorded;
   const lowestFeedDay = daysWithFeed.length
     ? daysWithFeed.reduce((min, d) => (d.feedMl < min.feedMl ? d : min), daysWithFeed[0])
     : null;
@@ -43,7 +46,8 @@ export function computeParentStats(entries, today = localDay()) {
 
   return {
     days7,
-    avgMlPerDay: Math.round(totalMl7 / 7),
+    avgMlPerDay: daysWithFeed.length ? Math.round(daysWithFeed.reduce((s, d) => s + d.feedMl, 0) / daysWithFeed.length) : 0,
+    averagedDays: daysWithFeed.length,
     totalMl7: Math.round(totalMl7),
     totalSleep7,
     totalNappies7,

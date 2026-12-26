@@ -256,7 +256,7 @@ export function formatTemp(tempC, countryCode = 'AU') {
 export function getRegionalHealthAlerts(countryCode = 'AU') {
   const alertsByCountry = {
     AU: [
-      { id: 'au-nip', level: 'Schedule', title: 'National Immunisation Program (Australia)', detail: 'Check 6-week, 4-month, 6-month & 12-month childhood immunisation milestones with your GP or council clinic.', url: 'https://www.health.gov.au/topics/immunisation/when-to-get-vaccinated/national-immunisation-program-schedule' },
+      { id: 'au-nip', level: 'Schedule', title: 'National Immunisation Program (Australia)', detail: 'Free vaccines are due at birth, 2 months (from 6 weeks), 4, 6, 12 and 18 months, and 4 years. Ask your GP or council clinic.', url: 'https://www.health.gov.au/topics/immunisation/when-to-get-vaccinated/national-immunisation-program-schedule' },
       { id: 'au-safesleep', level: 'Guidance', title: 'Red Nose Australia · Safe Sleep Advisory', detail: 'Place baby on their back on a firm, flat mattress with head & face uncovered and smoke-free air.', url: 'https://rednose.org.au/section/safe-sleep' },
       { id: 'au-hd', level: '24/7 Nurse', title: 'healthdirect 1800 022 222 · PANDA 1300 726 306', detail: 'Free 24/7 registered nurse advice and perinatal mental health support across all Australian states.', url: 'https://www.healthdirect.gov.au/' },
     ],

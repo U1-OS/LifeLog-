@@ -1,13 +1,13 @@
 import CareWeek from './CareWeek.jsx';
 import CareHandoff from './CareHandoff.jsx';
+import CareNow from './CareNow.jsx';
 import React,{useState} from 'react';
-import {ArrowRight,ChevronRight,MoonStar,Plus,ScanLine,Sparkles} from 'lucide-react';
-import {CareHeroArt,GrowthRings,ThemeEmoji} from './Identity.jsx';
+import {ArrowRight,ChevronRight,Plus} from 'lucide-react';
+import {CareHeroArt,GrowthRings} from './Identity.jsx';
 import {Tile,DatePick,Empty} from './ui.jsx';
 import {kinds,profileInfo,localDay,dateLabel,clock,duration,stamp,sleepMinutesOnDay} from './domain.js';
 import {TimelineRows} from './Timeline.jsx';
 import {loadLocalePrefs} from './regionConfig.js';
-import {tr} from './i18n.js';
 import {WidgetDrawer} from './LiveWidgets.jsx';
 
 function Hero({p,entries,go,tick}) {
@@ -61,43 +61,6 @@ function Stats({entries,allEntries,day,open}) {
       <span className="care-spark" aria-hidden="true">{values.map((v,i)=><i key={i} style={{height:Math.round(3+20*v/max)}}/>)}</span>
     </button>;
   })}</div>;
-}
-
-function eventWhen(entry) {
-  if(!entry)return 'No entry';
-  return [localDay(entry.at)===localDay()?clock(entry.at):dateLabel(entry.at),entry.by].filter(Boolean).join(' · ');
-}
-
-const prioritySymbols={feed:'feed',sleep:'night',appointment:'reminder'};
-
-function CarePriority({type,label,value,caption,onClick,disabled=false,live=false}) {
-  return <button className={'care-priority priority-'+type+(live?' is-live':'')} disabled={disabled} onClick={onClick}>
-    <ThemeEmoji kind={prioritySymbols[type]}/>
-    <span className="priority-copy"><small>{live&&<i className="live-dot" aria-hidden="true"/>}{label}</small><strong>{value}</strong>{caption&&<small>{caption}</small>}</span>
-    {!disabled&&<ChevronRight className="priority-arrow" size={16}/>}
-  </button>;
-}
-
-function elapsedLabel(at,tick){
-  if(!at)return '';
-  const mins=Math.max(0,Math.floor((tick-Date.parse(at))/60000));
-  return mins<1?'Just now':duration(mins)+' ago';
-}
-
-function Priorities({lastFeed,timer,next,tick,openEntry,openRem,go}){
-  const dueIn=next?Math.ceil((Date.parse(next.due)-tick)/60000):0;
-  const asleep=timer?duration(Math.max(0,Math.floor((tick-Date.parse(timer.at))/60000))):null;
-  const feedValue=lastFeed?(lastFeed.type==='feed'?lastFeed.value+' mL':duration(lastFeed.value)):'No feed logged';
-  const feedAgo=lastFeed?elapsedLabel(lastFeed.at,tick):'';
-  return <section className="today-priorities" aria-label="Care priorities">
-    <CarePriority type="feed" label="Last feed" value={feedValue} live={Boolean(lastFeed)} caption={lastFeed?[feedAgo,eventWhen(lastFeed)].filter(Boolean).join(' · '):undefined}
-      disabled={!lastFeed} onClick={()=>openEntry(lastFeed)}/>
-    <CarePriority type="sleep" label="Sleep now" value={asleep?'Asleep · '+asleep:'No active timer'} live={Boolean(timer)}
-      caption={timer&&'Started '+eventWhen(timer)} onClick={()=>go('Sleep tracker')}/>
-    <CarePriority type="appointment" label="Next reminder" value={next?.title||'Nothing scheduled'}
-      caption={next&&(dueIn<=0?'Due · '+clock(next.due):'In '+duration(dueIn)+' · '+clock(next.due))}
-      onClick={()=>next?openRem(next):go('Care planner')}/>
-  </section>;
 }
 
 const bubbleTypes=['feed','breastfeed','pump','solids','sleep','nappy','medication','symptom','milestone','note'];
@@ -182,14 +145,12 @@ export default function Dashboard({p,entries,reminders,go,day,setDay,openEntry,f
   const [locale,setLocale]=useState(()=>loadLocalePrefs());
   const today=entries.filter(e=>localDay(e.at)===day);
   const lastBottle=entries.find(e=>e.type==='feed');
-  const lastFeed=entries.find(e=>e.type==='feed'||e.type==='breastfeed');
-  const timer=state.sleepTimers?.[p.id];
-  const next=reminders.find(r=>!r.done);
   const prenatal=p.kind==='pregnancy';
   const repeat=()=>lastBottle?setModal({kind:'entry',type:'feed',repeat:true,value:lastBottle.value,
     product:lastBottle.bottle?.label||lastBottle.formula?.label,scoops:lastBottle.bottle?.scoops,
     formula:lastBottle.formula,detail:lastBottle.detail}):add('feed');
   return <>
+  {!prenatal&&<CareNow key={p.id} {...{p,entries,reminders,state,tick,canEdit,mutate,toast,add,repeat,setModal,openEntry,openRem,go}} lang={locale.lang}/>}
   <div className={prenatal?'today-lead today-lead-single':'today-lead'}>
     <Hero p={p} entries={entries} go={go} tick={tick}/>
     {!prenatal&&<section className="card today-snapshot" aria-labelledby="today-snapshot-title">
@@ -201,12 +162,10 @@ export default function Dashboard({p,entries,reminders,go,day,setDay,openEntry,f
   </div>
   <div className="today-layout">
     <div className="today-main">
-    {canEdit&&<div className="today-quick" role="group" aria-label="Quick care actions">
-        {prenatal?<><button onClick={()=>add('note')}><Tile type="note"/><span className="qk-copy"><strong>Add a note</strong><small className="qk-hint" aria-hidden="true">Questions &amp; feelings</small></span></button><button onClick={()=>go('Pregnancy studio')}><Tile type="kick"/><span className="qk-copy"><strong>Track movement</strong><small className="qk-hint" aria-hidden="true">Kicks &amp; 3D view</small></span></button></>:
-          <><button onClick={repeat}><Tile type="feed"/><span className="qk-copy"><strong>{lastBottle?tr('Repeat bottle',locale.lang):'Log bottle'}</strong><small className="qk-hint" aria-hidden="true">{lastBottle?.value?`${lastBottle.value} mL · quick`:'Formula / milk'}</small></span></button><button onClick={()=>add('nappy')}><Tile type="nappy"/><span className="qk-copy"><strong>{tr('Log nappy',locale.lang)}</strong><small className="qk-hint" aria-hidden="true">Wet / dirty</small></span></button><button onClick={()=>go('Sleep tracker')}><Tile type="sleep"/><span className="qk-copy"><strong>{tr('Time sleep',locale.lang)}</strong><small className="qk-hint" aria-hidden="true">Nap timer</small></span></button></>}
+    {canEdit&&prenatal&&<div className="today-quick" role="group" aria-label="Quick care actions">
+      <button onClick={()=>add('note')}><Tile type="note"/><span className="qk-copy"><strong>Add a note</strong><small className="qk-hint" aria-hidden="true">Questions &amp; feelings</small></span></button>
+      <button onClick={()=>go('Pregnancy studio')}><Tile type="kick"/><span className="qk-copy"><strong>Check movements</strong><small className="qk-hint" aria-hidden="true">Usual pattern &amp; 3D view</small></span></button>
     </div>}
-    {!prenatal&&<Priorities {...{lastFeed,timer,next,tick,openEntry,openRem,go}}/>}
-
     {!prenatal&&<CareRhythmStrip p={p} entries={today} day={day} tick={tick} openEntry={openEntry} add={add} canEdit={canEdit}/>}
     <section className="card today-activity">
       <div className="spread"><h2>{day===localDay(tick)?'Recent activity':dateLabel(day)}</h2><button className="link" onClick={()=>go('Daily log')}>Open timeline <ArrowRight size={14}/></button></div>
@@ -214,22 +173,11 @@ export default function Dashboard({p,entries,reminders,go,day,setDay,openEntry,f
       {!today.length&&<Empty>No entries for this day.</Empty>}
       {canEdit&&<button className="btn today-add" onClick={()=>setModal({kind:'logpicker'})}><Plus size={16}/> Add a care entry</button>}
     </section>
-    <section className="today-tools" aria-labelledby="today-tools-heading">
-      <h2 id="today-tools-heading">Explore LifeLog</h2>
-      <button onClick={()=>go('LifeLog assistant')}><Tile icon={Sparkles} colour="violet"/><span><strong>LifeLog assistant</strong><small>Ask about the latest care records</small></span><ArrowRight size={16}/></button>
-      <button onClick={()=>go('Sleep sounds')}><Tile icon={MoonStar} colour="blue"/><span><strong>Sleep sounds</strong><small>White noise, rain and a lullaby</small></span><ArrowRight size={16}/></button>
-      <button onClick={()=>go('Feeding lab')}><Tile icon={ScanLine} colour="mint"/><span><strong>Feeding lab</strong><small>Scan a formula label or bottle</small></span><ArrowRight size={16}/></button>
-    </section>
     </div>
     <div className="today-followup">
     {!prenatal&&<WidgetDrawer {...{p,entries,reminders,state,add,repeat,go,canEdit,locale,setLocale}}/>}
     {!prenatal&&<CareHandoff key={p.id} {...{p,state,entries,reminders,openEntry,openRem,go,tick,refresh,toast,mutate,canEdit}}/>}
     {prenatal&&<section className="card"><h2>Care planner</h2><PlannerRows rows={reminders.filter(r=>!r.done).slice(0,3)} onOpen={openRem}/></section>}
-    <button type="button" className="guidance-banner" onClick={()=>go(prenatal?'Pregnancy studio':'Growth & profile')}>
-      <span className="guidance-ic" aria-hidden="true"><Sparkles size={16}/></span>
-      <span className="guidance-copy"><strong>Age-based guidance active</strong><small>{profileInfo(p).stage} care insights tailored for {profileInfo(p).age}</small></span>
-      <ChevronRight size={16} aria-hidden="true"/>
-    </button>
     <ParentBabyCheckin p={p} canEdit={canEdit} setModal={setModal} go={go}/>
     </div>
   </div></>;

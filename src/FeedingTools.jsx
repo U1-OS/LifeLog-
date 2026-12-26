@@ -5,6 +5,9 @@ import {clock, deviceTime, entryTimestamp, localDay} from './domain.js';
 import {measure, nutrients, nutritionFor, nutritionSummary, products} from './feeding.js';
 import {FeedingProgress} from './FamilyProgress.jsx';
 import Scanner from './Scanner.jsx';
+import FeedingPattern from './FeedingPattern.jsx';
+import NursingTimer from './NursingTimer.jsx';
+import './care-now.css';
 import {productByBarcode} from './scanReading.js';
 import LiveRetail from './LiveRetail.jsx';
 import {LiveWidgetShowcase} from './LiveWidgets.jsx';
@@ -38,7 +41,7 @@ const formulaGroups = [
   ['Workspace & Saved Labels', opt => opt.stage === 'demo' || opt.stage === 'saved'],
 ];
 
-export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setDay, go}) {
+export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setDay, go, openEntry}) {
   const [code, setCode] = useState('');
   const [matched, setMatched] = useState(null);
   const [labelReading, setLabelReading] = useState(null);
@@ -53,7 +56,6 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
     catch { return {}; }
   });
   const [liveStoreSearch, setLiveStoreSearch] = useState({query:'',busy:false,results:[],error:'',target:''});
-  const [now, setNow] = useState(Date.now);
   const firstName = p.name.split(' ')[0];
   const pinnedKeys = Array.isArray(pinnedByProfile[p.id]) ? pinnedByProfile[p.id] : [];
   function togglePinFormula(key) {
@@ -101,7 +103,7 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
         return formulaTokens.every(tok => hay.includes(tok) || compact.includes(tok));
       }).slice(0, 10)
     : [];
-  const [selectedPresetBottle, setSelectedPresetBottle] = useState(BOTTLE_CATALOGUE[1].name);
+  const [selectedPresetBottle, setSelectedPresetBottle] = useState('');
   const [labelTextPaste, setLabelTextPaste] = useState('');
   const [parsedNutr, setParsedNutr] = useState(null);
   const [bottleTimerStart, setBottleTimerStart] = useState(null);
@@ -113,21 +115,9 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
   }, [bottleTimerStart]);
 
   const selectedPreset = allFormulaChoices.find(o => o.key === selectedFormulaKey) || null;
-  const autoEstimatedPer100 = selectedPreset && !selectedPreset.per100
-    ? (selectedPreset.stage === '3' || selectedPreset.stage === '4'
-      ? { energy: 265, protein: 2.2, fat: 2.8, carbs: 7.6 }
-      : { energy: 280, protein: 1.4, fat: 3.4, carbs: 7.4 })
-    : null;
-  const baseFormula = selectedPreset ? (selectedPreset.per100 || autoEstimatedPer100) : null;
-  const demoFormula = parsedNutr
-    ? {
-        energy: parsedNutr.energy ?? baseFormula?.energy ?? 280,
-        protein: parsedNutr.protein ?? baseFormula?.protein ?? 1.4,
-        fat: parsedNutr.fat ?? baseFormula?.fat ?? 3.4,
-        carbs: parsedNutr.carbs ?? baseFormula?.carbs ?? 7.4,
-      }
-    : baseFormula;
-  const formulaIsEstimate = Boolean(selectedPreset && !selectedPreset.per100 && !parsedNutr);
+  // Only values from a real label are filled in. A parsed label can be partial, and the gaps stay empty.
+  const demoFormula = parsedNutr || selectedPreset?.per100 || null;
+  const labelComplete = Boolean(demoFormula) && nutrients.every(([key]) => demoFormula[key] != null);
   const bottleVisual = resolveFeedVisuals(selectedPreset?.name || '', selectedPresetBottle);
   const previewImage = selectedPreset ? selectedPreset.image : null;
   const previewName = selectedPreset ? selectedPreset.name : '';
@@ -135,13 +125,6 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
   const [revision, setRevision] = useState(0);
   const [defaultFeedAt] = useState(() => deviceTime());
   const timer = state.feedTimers?.[p.id];
-  useEffect(() => {
-    if (!timer) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [timer?.id]);
-  const elapsedSec = timer ? Math.max(0, Math.floor((now - Date.parse(timer.at)) / 1000)) : 0;
   const summary = nutritionSummary(entries.filter(row => localDay(row.at) === day));
   function lookup(digits) {
     const found = productByBarcode(digits) || null;
@@ -236,13 +219,16 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
     : '';
   async function save(values) {
     const ml = Number(values.volume);
+    const filled = nutrients.filter(([key]) => values[key] !== '');
+    if (filled.length && filled.length < nutrients.length) throw Error('Enter all four nutrition values from the label, or leave them all empty.');
+    if (filled.length && !values.labelChecked) throw Error('Tick the box to confirm you checked the values against the label.');
     const per100 = Object.fromEntries(nutrients.map(([key]) => [key, Number(values[key])]));
     const bNote = selectedPresetBottle ? `Bottle: ${selectedPresetBottle}` : '';
     const tNote = bottleTimerStart ? `Feed timer: ${Math.max(1, Math.round((Date.now() - bottleTimerStart) / 60000))}m` : '';
-    const extraDetail = [values.product, bNote, tNote, hasAmounts ? `Offered ${offeredNum} mL · Leftover ${leftoverMl} mL` : ''].filter(Boolean).join(' · ');
+    const extraDetail = [values.product, bNote, tNote, hasAmounts ? `Offered ${offeredNum} mL · Leftover ${leftoverMl} mL` : ''].filter(Boolean).join(' · ').slice(0, 180);
     await mutate('entry', {
       profile:p.id, type:'feed', at:entryTimestamp(values.at, defaultFeedAt), value:ml,
-      detail:extraDetail, formula:{label:values.product, per100},
+      detail:extraDetail, formula:filled.length ? {label:values.product, per100} : undefined,
       bottle:bottleFields({...values,formulaName:values.product}),
     });
     setVolume('');
@@ -255,101 +241,18 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
   const maxBar=Math.max(1,...feedEntries.map(f=>f.value));
 
   return <div className="stack feeding-studio">
-    <FeedingProgress key={p.id} {...{p,entries,go}}/>
     <div className="feed-bento-pair">
-    {p.kind==='born'&&<section className="card stack" aria-label="Recent bottle volumes">
-      <div className="spread">
-        <div>
-          <h2>Recent bottles ({p.name.split(' ')[0]})</h2>
-          <p className="contextline">{feedEntries.length?'Average of the last '+feedEntries.length+' logged bottles · '+average+' mL':'No bottles recorded yet.'}</p>
-        </div>
-        <span className="pill">Recorded volumes</span>
-      </div>
-      <div className="feed-chart-bars" role="group" aria-label="Bottles compared with their recorded average">
-        {feedEntries.length?feedEntries.map((f,i)=>{
-          const pct=Math.min(100,Math.round((f.value/maxBar)*100));
-          const refPct=Math.min(100,Math.round((average/maxBar)*100));
-          return <div className="feed-bar-col" key={f.id||i} style={{'--bar-pct':`${pct}%`,'--ref-pct':`${refPct}%`}}>
-            <div className="feed-bar-track">
-              <span className="feed-bar-ref" title={`Recorded average ${average} mL`}/>
-              <span className="feed-bar-fill"/>
-            </div>
-            <strong>{f.value} mL</strong>
-            <small>{clock(f.at)}</small>
-          </div>;
-        }):<p className="contextline">Log bottle feeds below to populate your animated per-feed intake chart.</p>}
-      </div>
-    </section>}
+    {canEdit && p.kind === 'born' && <NursingTimer {...{p,entries,timer,mutate,toast}}/>}
     <section className="card stack">
       <div className="spread"><div><h2>Feeding totals</h2><p className="contextline">{p.name} · {summary.count} feeds · {measure(summary.volume)} mL recorded</p></div><DatePick value={day} onChange={setDay}/></div>
       <p className="contextline">Nutrition estimates cover {measure(summary.covered)} mL with a prepared-formula label.</p>
       <div className="nutritiongrid">{nutrients.map(([key,label,unit]) => <div className="nutrient" key={key}><small>{label}</small><strong>{summary.covered ? measure(summary.totals[key])+' '+unit : '—'}</strong></div>)}</div>
     </section>
     </div>
-    <div className="feed-bento-pair feed-tools-pair">
-    {canEdit && p.kind === 'born' && <section className="card stack">
-      <div className="control-label"><Tile icon={Clock3} colour="peach"/><h2>Nursing &amp; pumping timer</h2></div>
-      {timer ? <>
-        <p><strong>{timer.kind === 'pump' ? 'Pumping' : 'Breastfeeding'} · {timer.side} side</strong> · started at {clock(timer.at)} (<span aria-label="Elapsed feeding">{Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')}</span>)</p>
-        <div className="wrap">
-          {['left','right','both'].map(side => <button key={side} type="button" className={'btn ' + (timer.side === side ? 'track-selected' : '')} onClick={() => mutate('feed-start', {profile: p.id, kind: timer.kind, side}).then(() => toast('Switched to ' + side + ' side'))}>{side[0].toUpperCase() + side.slice(1)}</button>)}
-          <button type="button" className="primary" onClick={() => mutate('feed-end', {profile: p.id, id: timer.id}).then(() => toast('Feeding session saved'))}>End &amp; save session</button>
-        </div>
-      </> : <AsyncForm button="Start feeding timer" save={v => mutate('feed-start', {profile: p.id, kind: v.kind, side: v.side}).then(() => toast('Feeding timer started'))}>
-        <div className="formgrid">
-          <label>Session type<select name="kind"><option value="breastfeed">Breastfeeding</option><option value="pump">Pumping</option></select></label>
-          <label>Side<select name="side"><option value="left">Left side</option><option value="right">Right side</option><option value="both">Both sides</option></select></label>
-        </div>
-      </AsyncForm>}
-    </section>}
-    <section className="card stack">
-      <div className="control-label"><Tile icon={ScanBarcode} colour="violet"/><h2>Identify a product</h2></div>
-      <p>Start typing a barcode or product name for instant local matches, scan with the camera, or identify unknown items with Google Search.</p>
-      <Scanner enabled={state.features?.camera} onRead={lookup} onLabel={reviewLabel}/>
-      <form className="ask" onSubmit={e=>{e.preventDefault();if(autoMatches.length===1&&!isDigits)pickSuggestion(autoMatches[0]);else lookup(cleanSearch);}}>
-        <input aria-label="Product barcode" type="search" value={code} onChange={e=>handleSearchChange(e.target.value)} maxLength={80} placeholder="Barcode or product (e.g. NAN)" required/>
-        <button className="btn">Look up</button>
-      </form>
-      <button className="link" onClick={()=>lookup(products[0].code)}>Try a fictional formula barcode</button>
-      {autoMatches.length > 0 && <div className="autosearch-list" role="region" aria-label="Instant local matches">
-        {autoMatches.map(item=><button key={item.key} type="button" className="profileChoice" onClick={()=>pickSuggestion(item)}>
-          {item.image && <img src={item.image} alt="" width="34" height="34" style={{borderRadius:8,objectFit:'contain',background:'#fff'}}/>}
-          <span><strong>{item.name}</strong><small>{item.category} · {item.detail}</small></span>
-          <span className="pill">Select</span>
-        </button>)}
-      </div>}
-      {cleanSearch.length >= 2 && <div className="scanresult stack" style={{gap:8}}>
-        <small className="contextline">Auto-search ready · {googleProductQuery} (Chemist Warehouse, Woolworths &amp; Coles · keep personal child info out)</small>
-        <div className="wrap">
-          <button type="button" className="btn" disabled={liveStoreSearch.busy} onClick={()=>runLiveStoreSearch(cleanSearch,'identify')}><RefreshCw className={liveStoreSearch.busy&&liveStoreSearch.target==='identify'?'rotating':''} size={14}/>{liveStoreSearch.busy&&liveStoreSearch.target==='identify'?'Searching…':'Search live Australian stores'}</button>
-          <a className="btn cw-primary" href={chemistWarehouseSearchUrl(cleanSearch)} target="_blank" rel="noreferrer"><ShoppingBag size={14}/>Chemist Warehouse <ArrowUpRight size={14}/></a>
-          <a className="btn woolies-btn" href={woolworthsSearchUrl(cleanSearch)} target="_blank" rel="noreferrer">Woolworths <ArrowUpRight size={14}/></a>
-          <a className="btn coles-btn" href={colesSearchUrl(cleanSearch)} target="_blank" rel="noreferrer">Coles <ArrowUpRight size={14}/></a>
-          <a className="btn" href={googleSearchUrl} target="_blank" rel="noreferrer"><Search size={14}/>Search Google <ArrowUpRight size={14}/></a>
-          {[['Baby Bunting','babybunting.com.au'],['BIG W','bigw.com.au']].map(([store,domain])=>
-            <a key={store} className="btn" href={'https://www.google.com/search?'+new URLSearchParams({q:`${cleanSearch} site:${domain}`})} target="_blank" rel="noreferrer">{store} <ArrowUpRight size={14}/></a>)}
-        </div>
-        {liveStoreSearch.target==='identify' && liveStoreSearch.error && <p role="alert">{liveStoreSearch.error}</p>}
-        {liveStoreSearch.target==='identify' && !liveStoreSearch.busy && !liveStoreSearch.error && liveStoreSearch.query && <div className="autodetect-chips">
-          {liveStoreSearch.results.map(r=><a key={r.id} className="autodetect-chip" href={r.url} target="_blank" rel="noreferrer">
-            <span><strong>{r.title}</strong><small>{r.storeName}{r.price!=null?' · $'+r.price.toFixed(2)+' AUD':''}</small></span>
-            <span className="pill cw-badge">View <ArrowUpRight size={12}/></span>
-          </a>)}
-          {!liveStoreSearch.results.length && <small className="contextline">No live pharmacy suggestions returned — use Chemist Warehouse or Google above.</small>}
-        </div>}
-      </div>}
-      {searched && <div role="status" className="scanresult">
-        {matched && <strong>{matched.name} · {matched.detail}</strong>}
-        {!matched && <strong>{labelReading?.kind==='formula'?'Formula label detected':labelReading?.kind==='bottle'?'Bottle markings detected':'No matching item in the local catalogue'}</strong>}
-        {!!labelReading?.marks?.length && <p>Printed markings · {labelReading.marks.join(', ')} mL</p>}
-        {(matched?.category==='Bottles'||labelReading?.kind==='bottle') && <p>Check the markings against the bottle. Enter the amount actually drunk in the feed form.</p>}
-        {(matched?.category==='Formula'||labelReading?.kind==='formula') && !demoFormula && <p>Confirm the product and transcribe the label values for prepared formula below.</p>}
-      </div>}
-    </section>
-    </div>
+    {p.kind === 'born' && <FeedingPattern {...{p,entries,openEntry}}/>}
     {canEdit && <section className="card stack">
       <div className="control-label"><Tile icon={Milk} colour="mint"/><h2>Log a formula feed</h2></div>
-      <p className="contextline">Use the label values per 100 mL of prepared formula and the volume actually drunk. Bottle capacity is listed separately. Use fictional entries in this workspace.</p>
+      <p className="contextline">Record the volume your baby actually drank. Nutrition values from the tin are optional.</p>
       <div className="formula-finder stack">
         <label>Auto-search formula brand ({formulaCatalogueOptions.length} Coles, Woolworths &amp; Chemist Warehouse formulas)
           <input
@@ -433,7 +336,7 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
           <button type="button" className="btn" style={{alignSelf:'flex-start'}} aria-pressed={pinnedKeys.includes(selectedFormulaKey)} onClick={() => togglePinFormula(selectedFormulaKey)}>
             {pinnedKeys.includes(selectedFormulaKey) ? 'Pinned' : `Pin for ${firstName}`}
           </button>
-          {!demoFormula && <small>Confirm prepared nutrition values per 100 mL against your tin below.</small>}
+          
           <div className="main-shop-prices">
             {MAIN_SHOPS.map(shopId=>{
               const shopPrice = selectedPreset?.refPrices?.[shopId] ?? null;
@@ -465,19 +368,6 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
           <img src={bottleVisual.bottleImage} alt={selectedPresetBottle} width="46" height="46"/>
           <span><strong>{selectedPresetBottle}</strong><small>{bottleVisual.bottleDetail}</small></span>
         </div>}
-        <details className="growth-records">
-          <summary>Auto-fill from scanned / copied tin label text (on-device)</summary>
-          <div className="stack" style={{gap:8,paddingTop:8}}>
-            <textarea rows={2} maxLength={400} value={labelTextPaste} onChange={e=>setLabelTextPaste(e.target.value)} placeholder="Paste per 100 mL nutrition panel text, e.g. Energy 280 kJ Protein 1.4g Fat 3.4g Carbohydrate 7.4g"/>
-            <div className="wrap">
-              <button type="button" className="btn" onClick={()=>{
-                const res=parseNutritionTable(labelTextPaste);
-                if(res){setParsedNutr(res);setRevision(n=>n+1);toast('Nutrition values extracted locally — verify against tin');}
-                else toast('Could not detect per-100 mL values; enter manually below');
-              }}>Extract nutrition values</button>
-            </div>
-          </div>
-        </details>
         <div className="wrap" style={{alignItems:'center'}} role="group" aria-label="Quick bottle volumes">
           <button type="button" className="btn" onClick={()=>setVolume(v=>String(Math.max(10,(Number(v)||15)-5)))}>-5 mL</button>
           <button type="button" className="btn" onClick={()=>setVolume(v=>String((Number(v)||10)+5))}>+5 mL</button>
@@ -491,19 +381,108 @@ export function FeedingLab({p, entries, mutate, canEdit, toast, state, day, setD
           ? `Offered ${offeredNum} mL · Consumed ${consumedNum} mL · Leftover ${leftoverMl} mL — prepared nutrition below uses ${consumedNum} mL consumed.`
           : 'Consumed volume exceeds offered volume; check both amounts.'}</p>}
         <BottleFields showFormula={false}/>
-        {demoFormula && consumedNum > 0 && <div className="feed-visual-item" role="status" aria-label="Auto-calculated feed nutrition">
+        {labelComplete && consumedNum > 0 && <div className="feed-visual-item" role="status" aria-label="Auto-calculated feed nutrition">
           <span>
-            <strong>Auto-calculated for {consumedNum} mL{formulaIsEstimate?' (standard reference — verify tin)':''}</strong>
+            <strong>Auto-calculated for {consumedNum} mL</strong>
             <small>{nutrients.map(([key,label,unit])=>`${measure(nutritionFor(consumedNum,demoFormula)[key])} ${unit} ${label.toLowerCase()}`).join(' · ')}</small>
           </span>
         </div>}
+        <details className="entry-more" open={Boolean(demoFormula)}>
+          <summary>Add nutrition from the tin (optional)</summary>
+          <div className="stack" style={{gap:12,paddingTop:8}}>
+            <p className="contextline">Copy the “per 100 mL prepared” column. LifeLog only estimates nutrition for feeds with label values you have checked.</p>
+        <details className="growth-records">
+          <summary>Auto-fill from scanned / copied tin label text (on-device)</summary>
+          <div className="stack" style={{gap:8,paddingTop:8}}>
+            <textarea rows={2} maxLength={400} value={labelTextPaste} onChange={e=>setLabelTextPaste(e.target.value)} placeholder="Paste per 100 mL nutrition panel text, e.g. Energy 280 kJ Protein 1.4g Fat 3.4g Carbohydrate 7.4g"/>
+            <div className="wrap">
+              <button type="button" className="btn" onClick={()=>{
+                const res=parseNutritionTable(labelTextPaste);
+                if(res){setParsedNutr(res);setRevision(n=>n+1);toast('Nutrition values extracted locally — verify against tin');}
+                else toast('Could not detect per-100 mL values; enter manually below');
+              }}>Extract nutrition values</button>
+            </div>
+          </div>
+        </details>
         <div className="formgrid">{nutrients.map(([key,label,unit,max]) =>
-          <label key={key}>{label} ({unit} per 100 mL)<input name={key} type="number" step="any" min={key==='energy'?'.01':0} max={max} required defaultValue={demoFormula?.[key]}/></label>)}</div>
-        <label className="checkline"><input type="checkbox" required/>I checked the values against the prepared-formula column.</label>
+          <label key={key}>{label} ({unit} per 100 mL)<input name={key} type="number" step="any" min={key==='energy'?'.01':0} max={max} defaultValue={demoFormula?.[key]}/></label>)}</div>
+        <label className="checkline"><input type="checkbox" name="labelChecked"/>I checked the values against the prepared-formula column.</label>
+          </div>
+        </details>
       </AsyncForm>
-      {demoFormula && <p className="contextline">Sample label · {nutrients.map(([key,label,unit])=>measure(nutritionFor(1,demoFormula)[key])+' '+unit+' '+label.toLowerCase()).join(' · ')} per mL.</p>}
+      {labelComplete && <p className="contextline">Sample label · {nutrients.map(([key,label,unit])=>measure(nutritionFor(1,demoFormula)[key])+' '+unit+' '+label.toLowerCase()).join(' · ')} per mL.</p>}
       <a className="link" href="https://www.foodstandards.gov.au/consumer/special-purpose-foods/infant-formula-products" target="_blank" rel="noreferrer">How to read a formula label <ArrowUpRight size={15}/></a>
     </section>}
+    <div className="feed-bento-pair feed-tools-pair">
+    <section className="card stack">
+      <div className="control-label"><Tile icon={ScanBarcode} colour="violet"/><h2>Identify a product</h2></div>
+      <p>Start typing a barcode or product name for instant local matches, scan with the camera, or identify unknown items with Google Search.</p>
+      <Scanner enabled={state.features?.camera} onRead={lookup} onLabel={reviewLabel}/>
+      <form className="ask" onSubmit={e=>{e.preventDefault();if(autoMatches.length===1&&!isDigits)pickSuggestion(autoMatches[0]);else lookup(cleanSearch);}}>
+        <input aria-label="Product barcode" type="search" value={code} onChange={e=>handleSearchChange(e.target.value)} maxLength={80} placeholder="Barcode or product (e.g. NAN)" required/>
+        <button className="btn">Look up</button>
+      </form>
+      <button className="link" onClick={()=>lookup(products[0].code)}>Try a fictional formula barcode</button>
+      {autoMatches.length > 0 && <div className="autosearch-list" role="region" aria-label="Instant local matches">
+        {autoMatches.map(item=><button key={item.key} type="button" className="profileChoice" onClick={()=>pickSuggestion(item)}>
+          {item.image && <img src={item.image} alt="" width="34" height="34" style={{borderRadius:8,objectFit:'contain',background:'#fff'}}/>}
+          <span><strong>{item.name}</strong><small>{item.category} · {item.detail}</small></span>
+          <span className="pill">Select</span>
+        </button>)}
+      </div>}
+      {cleanSearch.length >= 2 && <div className="scanresult stack" style={{gap:8}}>
+        <small className="contextline">Auto-search ready · {googleProductQuery} (Chemist Warehouse, Woolworths &amp; Coles · keep personal child info out)</small>
+        <div className="wrap">
+          <button type="button" className="btn" disabled={liveStoreSearch.busy} onClick={()=>runLiveStoreSearch(cleanSearch,'identify')}><RefreshCw className={liveStoreSearch.busy&&liveStoreSearch.target==='identify'?'rotating':''} size={14}/>{liveStoreSearch.busy&&liveStoreSearch.target==='identify'?'Searching…':'Search live Australian stores'}</button>
+          <a className="btn cw-primary" href={chemistWarehouseSearchUrl(cleanSearch)} target="_blank" rel="noreferrer"><ShoppingBag size={14}/>Chemist Warehouse <ArrowUpRight size={14}/></a>
+          <a className="btn woolies-btn" href={woolworthsSearchUrl(cleanSearch)} target="_blank" rel="noreferrer">Woolworths <ArrowUpRight size={14}/></a>
+          <a className="btn coles-btn" href={colesSearchUrl(cleanSearch)} target="_blank" rel="noreferrer">Coles <ArrowUpRight size={14}/></a>
+          <a className="btn" href={googleSearchUrl} target="_blank" rel="noreferrer"><Search size={14}/>Search Google <ArrowUpRight size={14}/></a>
+          {[['Baby Bunting','babybunting.com.au'],['BIG W','bigw.com.au']].map(([store,domain])=>
+            <a key={store} className="btn" href={'https://www.google.com/search?'+new URLSearchParams({q:`${cleanSearch} site:${domain}`})} target="_blank" rel="noreferrer">{store} <ArrowUpRight size={14}/></a>)}
+        </div>
+        {liveStoreSearch.target==='identify' && liveStoreSearch.error && <p role="alert">{liveStoreSearch.error}</p>}
+        {liveStoreSearch.target==='identify' && !liveStoreSearch.busy && !liveStoreSearch.error && liveStoreSearch.query && <div className="autodetect-chips">
+          {liveStoreSearch.results.map(r=><a key={r.id} className="autodetect-chip" href={r.url} target="_blank" rel="noreferrer">
+            <span><strong>{r.title}</strong><small>{r.storeName}{r.price!=null?' · $'+r.price.toFixed(2)+' AUD':''}</small></span>
+            <span className="pill cw-badge">View <ArrowUpRight size={12}/></span>
+          </a>)}
+          {!liveStoreSearch.results.length && <small className="contextline">No live pharmacy suggestions returned — use Chemist Warehouse or Google above.</small>}
+        </div>}
+      </div>}
+      {searched && <div role="status" className="scanresult">
+        {matched && <strong>{matched.name} · {matched.detail}</strong>}
+        {!matched && <strong>{labelReading?.kind==='formula'?'Formula label detected':labelReading?.kind==='bottle'?'Bottle markings detected':'No matching item in the local catalogue'}</strong>}
+        {!!labelReading?.marks?.length && <p>Printed markings · {labelReading.marks.join(', ')} mL</p>}
+        {(matched?.category==='Bottles'||labelReading?.kind==='bottle') && <p>Check the markings against the bottle. Enter the amount actually drunk in the feed form.</p>}
+        {(matched?.category==='Formula'||labelReading?.kind==='formula') && !demoFormula && <p>Confirm the product and transcribe the label values for prepared formula below.</p>}
+      </div>}
+    </section>
+    {p.kind==='born'&&<section className="card stack" aria-label="Recent bottle volumes">
+      <div className="spread">
+        <div>
+          <h2>Recent bottles ({p.name.split(' ')[0]})</h2>
+          <p className="contextline">{feedEntries.length?'Average of the last '+feedEntries.length+' logged bottles · '+average+' mL':'No bottles recorded yet.'}</p>
+        </div>
+        <span className="pill">Recorded volumes</span>
+      </div>
+      <div className="feed-chart-bars" role="group" aria-label="Bottles compared with their recorded average">
+        {feedEntries.length?feedEntries.map((f,i)=>{
+          const pct=Math.min(100,Math.round((f.value/maxBar)*100));
+          const refPct=Math.min(100,Math.round((average/maxBar)*100));
+          return <div className="feed-bar-col" key={f.id||i} style={{'--bar-pct':`${pct}%`,'--ref-pct':`${refPct}%`}}>
+            <div className="feed-bar-track">
+              <span className="feed-bar-ref" title={`Recorded average ${average} mL`}/>
+              <span className="feed-bar-fill"/>
+            </div>
+            <strong>{f.value} mL</strong>
+            <small>{clock(f.at)}</small>
+          </div>;
+        }):<p className="contextline">Log bottle feeds below to populate your animated per-feed intake chart.</p>}
+      </div>
+    </section>}
+    </div>
+    <FeedingProgress key={p.id} {...{p,entries,go}}/>
   </div>;
 }
 

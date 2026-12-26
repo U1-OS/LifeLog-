@@ -57,10 +57,6 @@ function Growth({p,entries,canEdit,add,mutate,toast}){
         {latestHeight&&<div className="growth-kpi kpi-blue"><small>Latest height</small><strong>{latestHeight.value} cm</strong></div>}
       </div>}
     </section>
-    <div className="guidance-banner static-banner">
-      <span className="guidance-ic" aria-hidden="true"><Sparkles size={16}/></span>
-      <span className="guidance-copy"><strong>The app adapts as {p.name.split(' ')[0]} grows</strong><small>Your tools, guidance and dashboards update automatically for each stage.</small></span>
-    </div>
     <GrowthMeasurements key={p.id} {...{p,entries,canEdit,add,mutate,toast}}/>
     <section className="card stack growth-care-card"><h2>{info.stage} care</h2><p>{stageGuide[info.stage]}</p>
       <p className="contextline">Age determines the stage shown. Growth values come from dated measurements. A clinician can assess development and interpret growth.</p>
@@ -149,7 +145,7 @@ function Assistant({p,entries,reminders,openEntry,openRem,add,go,canEdit,state,s
   }
   function submit(question){
     if(!question.trim())return;
-    const reply=answer(question,p,entries,reminders,chat,state.handoffSeen?.[p.id]);
+    const reply=answer(question,p,entries,reminders,chat,state.handoffSeen?.[p.id],{sleepTimer:state.sleepTimers?.[p.id]});
     setChat(previous=>[...previous,{q:question,...reply}].slice(-20));
     setQ('');
     speakOut(reply.text);
