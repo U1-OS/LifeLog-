@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { clock, dateLabel, duration, kinds, localDay, shiftDay } from '../../domain.js';
 import { DatePick, Empty, Tile } from '../../ui.jsx';
+import { dayTotals } from '../phoneCare.js';
 
-export default function MobileTimeline({ entries, removed, day, setDay, openEntry, canEdit, setModal }) {
+const PAGE = 60;
+const ALWAYS = ['feed', 'breastfeed', 'sleep', 'nappy'];
+
+export default function MobileTimeline({ entries, removed, p, day, setDay, filter, setFilter, tick, openEntry, canEdit, setModal }) {
   const [scope, setScope] = useState('day');
-  const [filter, setFilter] = useState('all');
+  const [limit, setLimit] = useState(PAGE);
+  const today = localDay(tick);
+  const recorded = new Set(entries.map((e) => e.type));
+  const types = Object.keys(kinds).filter((type) => recorded.has(type) || type === filter || (p.kind !== 'pregnancy' && ALWAYS.includes(type)));
+  const totals = dayTotals(entries, day);
+  const changeScope = (next) => { setScope(next); setLimit(PAGE); };
 
   const rows = (scope === 'day' ? entries.filter((e) => localDay(e.at) === day) : entries)
     .filter((e) => filter === 'all' || e.type === filter);
@@ -14,14 +23,11 @@ export default function MobileTimeline({ entries, removed, day, setDay, openEntr
     <div className="m-screen-stack">
       <div className="m-subscreen-head">
         <h1 className="m-screen-title">Daily Log</h1>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label={scope === 'day' ? 'Show lifetime records' : 'Show single day records'}
-          onClick={() => setScope(scope === 'day' ? 'all' : 'day')}
-        >
-          <CalendarDays size={18} />
-        </button>
+      </div>
+
+      <div className="m-scope" role="group" aria-label="Records to show">
+        <button type="button" aria-pressed={scope === 'day'} onClick={() => changeScope('day')}>One day</button>
+        <button type="button" aria-pressed={scope === 'all'} onClick={() => changeScope('all')}>All records</button>
       </div>
 
       {scope === 'day' && (
@@ -30,19 +36,26 @@ export default function MobileTimeline({ entries, removed, day, setDay, openEntr
             <ChevronLeft size={16} />
           </button>
           <DatePick value={day} onChange={setDay} />
-          <button type="button" className="iconbtn" aria-label="Next day" onClick={() => setDay(shiftDay(day, 1))}>
+          <button type="button" className="iconbtn" aria-label="Next day" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))}>
             <ChevronRight size={16} />
           </button>
         </div>
       )}
 
-      <div className="m-filter-row">
-        {['all', 'feed', 'sleep', 'nappy', 'symptom', 'note'].map((type) => (
+      {scope === 'day' && p.kind !== 'pregnancy' && (
+        <p className="m-day-totals">
+          {totals.feeds} {totals.feeds === 1 ? 'feed' : 'feeds'}{totals.ml ? ` (${totals.ml} mL)` : ''}, {totals.nappies} {totals.nappies === 1 ? 'nappy' : 'nappies'}, {duration(totals.sleep)} asleep
+        </p>
+      )}
+
+      <div className="m-filter-row m-scroll-row" role="group" aria-label="Type of care">
+        {['all', ...types].map((type) => (
           <button
             key={type}
             type="button"
+            aria-pressed={filter === type}
             className={filter === type ? 'm-filter-chip active' : 'm-filter-chip'}
-            onClick={() => setFilter(type)}
+            onClick={() => { setFilter(type); setLimit(PAGE); }}
           >
             {type === 'all' ? 'All' : kinds[type].label}
           </button>
@@ -51,14 +64,14 @@ export default function MobileTimeline({ entries, removed, day, setDay, openEntr
 
       {rows.length ? (
         <div className="m-rail-list">
-          {rows.map((entry) => {
+          {rows.slice(0, limit).map((entry) => {
             const k = kinds[entry.type];
             const metric = k.unit
               ? (entry.type === 'sleep' || entry.type === 'breastfeed'
                 ? duration(entry.value)
                 : `${entry.value} ${k.unit}`)
               : '';
-            const subtitle = [metric, entry.detail].filter(Boolean).join(' · ');
+            const subtitle = [metric, entry.type === 'sleep' && entry.startedAt ? `from ${clock(entry.startedAt)}` : '', entry.detail].filter(Boolean).join(' · ');
             return (
               <button
                 key={entry.id}
@@ -82,7 +95,11 @@ export default function MobileTimeline({ entries, removed, day, setDay, openEntr
           })}
         </div>
       ) : (
-        <Empty>No care records recorded for this selection.</Empty>
+        <Empty>{scope === 'day' ? 'Nothing logged for this day yet.' : 'Nothing logged of this type yet.'}</Empty>
+      )}
+
+      {rows.length > limit && (
+        <button type="button" className="btn m-full-btn" onClick={() => setLimit(limit + PAGE)}>Show {Math.min(PAGE, rows.length - limit)} more</button>
       )}
 
       {removed.length > 0 && (
@@ -103,10 +120,10 @@ export default function MobileTimeline({ entries, removed, day, setDay, openEntr
         <button
           type="button"
           className="m-primary-cta"
-          onClick={() => setModal({ kind: 'logpicker' })}
+          onClick={() => setModal({ kind: 'quick' })}
         >
           <Plus size={18} />
-          Add a Log
+          Log care
         </button>
       )}
     </div>

@@ -11,7 +11,7 @@ export const reportRows=es=>es.map(e=>{
   }
   return [dateLabel(e.at)+' '+clock(e.at),kinds[e.type].label,detail.filter(Boolean).join(' · '),e.by];
 });
-async function download(p,period,rows){
+export async function downloadReport(p,period,rows){
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
  doc.setTitle('LifeLog fictional care report');let page,y;
  function newPage(){page=doc.addPage([595,842]);y=790;page.drawText('LifeLog  /  Private Family Care',{font:bold,size:13,x:42,y,color:rgb(.43,.28,.65)});y-=30;}
@@ -30,7 +30,7 @@ export default function Report({p,entries}) {
  const growth=es.find(e=>e.type==='weight');
  async function exportReport(){
    setBusy(true);setError('');
-   try{await download(p,label,rows);}
+   try{await downloadReport(p,label,rows);}
    catch{setError('Use Print report to save a PDF with all characters in this browser.');}
    finally{setBusy(false);}
  }

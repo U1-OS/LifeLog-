@@ -1,29 +1,26 @@
 import CareWeek from '../../CareWeek.jsx';
 import CareHandoff from '../../CareHandoff.jsx';
 import React from 'react';
-import { Activity, Baby, Bell, ChevronRight, Droplets, Milk, MoonStar, NotebookPen, Orbit, Sparkles } from 'lucide-react';
-import { clock, dateLabel, duration, kinds, localDay, profileInfo, shiftDay, sleepMinutesOnDay, stamp } from '../../domain.js';
+import { Activity, Bell, ChevronRight, Droplets, Milk, MoonStar, NotebookPen, Orbit, Sparkles, Timer } from 'lucide-react';
+import { clock, dateLabel, duration, localDay, profileInfo, shiftDay, sleepMinutesOnDay, stamp } from '../../domain.js';
 import { Avatar } from '../../ui.jsx';
 import { CareHeroArt, GrowthRings } from '../../Identity.jsx';
+import { CareNow, QuickButtons } from '../CareNow.jsx';
+import { dayTotals } from '../phoneCare.js';
 import { WidgetDrawer } from '../../LiveWidgets.jsx';
 
-export default function MobileHome({ p, entries, reminders, day, setDay, tick, add, canEdit, go, openEntry, openRem, setModal, state, refresh, toast, mutate }) {
+export default function MobileHome({ p, entries, reminders, day, setDay, tick, add, canEdit, go, openEntry, openRem, setModal, state, refresh, toast, mutate, setNight, filterLog }) {
   const info = profileInfo(p);
-  const firstName = p.name.split(' ')[0];
   const prenatal = p.kind === 'pregnancy';
   const hour = new Date(tick).getHours();
-  const greeting = hour < 12 ? 'Good morning!' : hour < 18 ? 'Good afternoon!' : 'Good evening!';
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   const isToday=day===localDay(tick);
   const today = entries.filter((e) => localDay(e.at) === day);
-  const todayFeeds = today.filter((e) => e.type === 'feed');
+  const totals = dayTotals(entries, day);
   const todayNappies = today.filter((e) => e.type === 'nappy');
-  const sleepMins = entries
-    .filter((e) => e.type === 'sleep')
-    .reduce((sum, row) => sum + sleepMinutesOnDay(row, day), 0);
   const sleepCount = entries.filter(e=>sleepMinutesOnDay(e,day)>0).length;
 
-  const lastFeed = (isToday?entries:today).find((e) => e.type === 'feed' || e.type === 'breastfeed');
   const lastBottle = entries.find((e) => e.type === 'feed');
   const latestWeight = entries.find((e) => e.type === 'weight');
   const nextRem = reminders.find((r) => !r.done);
@@ -42,7 +39,7 @@ export default function MobileHome({ p, entries, reminders, day, setDay, tick, a
   const nappyMixed = todayNappies.filter((e) => /\bmixed|both\b/i.test(e.detail || '')).length;
   const nappyMeta = [nappyWet && `${nappyWet} wet`, nappyDirty && `${nappyDirty} dirty`, nappyMixed && `${nappyMixed} mixed`]
     .filter(Boolean)
-    .join(' · ') || (todayNappies.length ? `${todayNappies.length} logged` : 'Tap to log');
+    .join(' · ') || (todayNappies.length ? `${todayNappies.length} logged` : 'None logged');
 
   const spark = Array.from({ length: 7 }, (_, i) => {
     const target = shiftDay(day, i - 6);
@@ -67,10 +64,12 @@ export default function MobileHome({ p, entries, reminders, day, setDay, tick, a
 
   return (
     <div className="m-screen-stack">
-      <div className="m-greeting-block">
-        <span className="m-greeting-kicker">{stamp(tick, { weekday: 'long', day: 'numeric', month: 'short' })}</span>
-        <h1 className="m-h1">{greeting}</h1>
-        <p className="m-subcopy">Here’s how {firstName} is doing today.</p>
+      <div className="m-home-head">
+        <div>
+          <h1>{greeting}</h1>
+          <p>{stamp(tick, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+        {!prenatal && <button type="button" className="m-night-on" onClick={() => setNight('on')}><MoonStar size={18} aria-hidden="true" />Night view</button>}
       </div>
 
       <button type="button" className="m-child-card" data-profile-kind={p.kind} onClick={() => setModal({ kind: 'switch' })}>
@@ -87,24 +86,16 @@ export default function MobileHome({ p, entries, reminders, day, setDay, tick, a
         <ChevronRight size={16} aria-hidden="true" />
       </button>
 
-      {canEdit && (
-        <div className="m-quick-chips" role="group" aria-label="One-handed quick care actions">
-          {prenatal ? (
-            <>
-              <button type="button" className="m-chip-btn" onClick={() => go('Pregnancy studio')}><Orbit size={14} />3D Studio</button>
-              <button type="button" className="m-chip-btn" onClick={() => add('kick')}><Activity size={14} />Kicks</button>
-              <button type="button" className="m-chip-btn" onClick={() => add('note')}><NotebookPen size={14} />Note</button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="m-chip-btn" onClick={repeatBottle}><Milk size={14} />Repeat bottle</button>
-              <button type="button" className="m-chip-btn" onClick={() => add('nappy')}><Baby size={14} />Log nappy</button>
-              <button type="button" className="m-chip-btn" onClick={() => go('Sleep tracker')}><MoonStar size={14} />Time sleep</button>
-              <button type="button" className="m-chip-btn" onClick={() => go('LifeLog assistant')}><Sparkles size={14} />AI Helper</button>
-            </>
-          )}
+      {!prenatal && <CareNow {...{ entries, tick, openEntry }} sleepTimer={state.sleepTimers?.[p.id]} />}
+
+      {canEdit && (prenatal ? (
+        <div className="m-quick" role="group" aria-label="Quick log">
+          <button type="button" data-kind="breast" onClick={() => go('Pregnancy studio')}><Activity size={24} aria-hidden="true" />Movements</button>
+          <button type="button" data-kind="sleep" onClick={() => add('contraction')}><Timer size={24} aria-hidden="true" />Contraction</button>
+          <button type="button" data-kind="bottle" onClick={() => add('note')}><NotebookPen size={24} aria-hidden="true" />Note</button>
+          <button type="button" data-kind="nappy" onClick={() => go('Pregnancy studio')}><Orbit size={24} aria-hidden="true" />3D Studio</button>
         </div>
-      )}
+      ) : <QuickButtons {...{ state, p, setModal }} />)}
 
       <button
         type="button"
@@ -133,20 +124,20 @@ export default function MobileHome({ p, entries, reminders, day, setDay, tick, a
           <button
             type="button"
             className="m-mini-card metric-feed"
-            onClick={() => (lastFeed ? openEntry(lastFeed) : canEdit&&isToday?add('feed'):go('Daily log'))}
+            onClick={() => filterLog('feed', day)}
           >
             <div className="m-mini-head">
               <span className="m-tile-ic mint m-tile-sm" aria-hidden="true"><Milk size={14} /></span>
-              <small>Last feed</small>
+              <small>Feeds</small>
             </div>
-            <strong>{lastFeed?.value ? `${lastFeed.value} ${kinds[lastFeed.type].unit}` : `${todayFeeds.length} feeds`}</strong>
-            <span>{todayFeeds.length ? `${Math.round(todayFeeds.reduce((s, e) => s + (e.value || 0), 0))} mL · ` : ''}{lastFeed ? clock(lastFeed.at) : 'No feed logged'}</span>
+            <strong>{totals.feeds} {isToday ? 'today' : 'logged'}</strong>
+            <span>{totals.ml ? `${totals.ml} mL from bottles` : 'No bottles logged'}</span>
           </button>
 
           <button
             type="button"
             className="m-mini-card"
-            onClick={() => (canEdit&&isToday ? add('nappy') : go('Daily log'))}
+            onClick={() => filterLog('nappy', day)}
           >
             <div className="m-mini-head">
               <span className="m-tile-ic blue m-tile-sm" aria-hidden="true"><Droplets size={14} /></span>
@@ -164,7 +155,7 @@ export default function MobileHome({ p, entries, reminders, day, setDay, tick, a
             <span className="m-tile-ic violet m-tile-sm" aria-hidden="true"><MoonStar size={14} /></span>
             <small>Sleep</small>
           </div>
-          <strong>{duration(sleepMins)}</strong>
+          <strong>{duration(totals.sleep)}</strong>
           <span>({sleepCount} {sleepCount === 1 ? 'session' : 'sessions'})</span>
         </div>
         <div className="m-sparkline" aria-hidden="true">

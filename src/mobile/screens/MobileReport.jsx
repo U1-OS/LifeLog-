@@ -1,8 +1,8 @@
 import VisitBrief from '../../VisitBrief.jsx';
 import React, { useState } from 'react';
-import { Activity, ChartNoAxesCombined, ChevronRight, Download, FileText, Flag, Milk, ShieldCheck } from 'lucide-react';
-import { localDay, profileInfo, shiftDay } from '../../domain.js';
-import { reportRows } from '../../Report.jsx';
+import { Activity, ChartNoAxesCombined, Download, FileText, Flag, Milk, MoonStar, ShieldCheck } from 'lucide-react';
+import { duration, localDay, profileInfo, shiftDay } from '../../domain.js';
+import { downloadReport, reportRows } from '../../Report.jsx';
 
 export default function MobileReport({ p, entries }) {
   const [period, setPeriod] = useState('7');
@@ -16,6 +16,8 @@ export default function MobileReport({ p, entries }) {
   const avgFeed = feeds.length
     ? Math.round(feeds.reduce((sum, f) => sum + (f.value || 0), 0) / feeds.length)
     : 0;
+  const breastfeeds = es.filter((e) => e.type === 'breastfeed');
+  const sleeps = es.filter((e) => e.type === 'sleep');
   const symptoms = es.filter((e) => e.type === 'symptom');
   const milestones = es.filter((e) => e.type === 'milestone');
   const weight = es.find((e) => e.type === 'weight') || entries.find((e) => e.type === 'weight');
@@ -25,43 +27,9 @@ export default function MobileReport({ p, entries }) {
     setBusy(true);
     setErr('');
     try {
-      const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
-      const doc = await PDFDocument.create();
-      const font = await doc.embedFont(StandardFonts.Helvetica);
-      const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-      doc.setTitle('LifeLog fictional care report');
-      let page;
-      let y;
-      function newPage() {
-        page = doc.addPage([595, 842]);
-        y = 790;
-        page.drawText('LifeLog  /  Private Family Care', { font: bold, size: 13, x: 42, y, color: rgb(0.43, 0.28, 0.65) });
-        y -= 30;
-      }
-      function line(text, f = font, size = 10) {
-        if (y < 56) newPage();
-        page.drawText(text, { x: 42, y, size, font: f });
-        y -= size + 6;
-      }
-      newPage();
-      line(`${firstName}’s Health Summary`, bold, 20);
-      line(`${p.name} · ${profileInfo(p).age} · ${rows.length} entries`);
-      y -= 10;
-      for (const [at, type, detail, by] of rows) {
-        line(`${at}  /  ${type}`, bold);
-        line(`${detail} (${by})`);
-      }
-      const pdf = await doc.save();
-      const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'LifeLog-care-report.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      await downloadReport(p, period === 'all' ? 'Lifetime' : `Last ${period} days`, rows);
     } catch {
-      setErr('Print report to save a PDF in this browser.');
+      setErr('The PDF could not be made on this phone. It may contain characters PDFs here can’t show. Open the PC version and use Print report.');
     } finally {
       setBusy(false);
     }
@@ -97,12 +65,16 @@ export default function MobileReport({ p, entries }) {
           <span className="m-tile-ic violet" aria-hidden="true"><Milk size={17} /></span>
           <div className="m-sum-copy">
             <strong>Feeding</strong>
-            <small>{feeds.length ? `Avg. ${avgFeed} mL per feed · ${feeds.length} feeds` : 'No bottle feeds in period'}</small>
+            <small>{[feeds.length && `${feeds.length} bottles, ${avgFeed} mL on average`, breastfeeds.length && `${breastfeeds.length} breastfeeds`].filter(Boolean).join(' · ') || 'No feeds in this period'}</small>
           </div>
-          <div className="m-mini-bars" aria-hidden="true">
-            <i style={{ height: '55%' }} /><i style={{ height: '75%' }} /><i style={{ height: '90%' }} /><i style={{ height: '68%' }} />
+        </div>
+
+        <div className="m-sum-card">
+          <span className="m-tile-ic blue" aria-hidden="true"><MoonStar size={17} /></span>
+          <div className="m-sum-copy">
+            <strong>Sleep</strong>
+            <small>{sleeps.length ? `${duration(sleeps.reduce((sum, e) => sum + e.value, 0))} over ${sleeps.length} ${sleeps.length === 1 ? 'session' : 'sessions'}` : 'No sleep in this period'}</small>
           </div>
-          <ChevronRight size={15} aria-hidden="true" />
         </div>
 
         <div className="m-sum-card">
@@ -111,10 +83,6 @@ export default function MobileReport({ p, entries }) {
             <strong>Growth</strong>
             <small>{weight ? `${weight.value} kg` : '—'}{height ? ` · ${height.value} cm` : ''}</small>
           </div>
-          <div className="m-mini-bars mint" aria-hidden="true">
-            <i style={{ height: '50%' }} /><i style={{ height: '65%' }} /><i style={{ height: '80%' }} /><i style={{ height: '95%' }} />
-          </div>
-          <ChevronRight size={15} aria-hidden="true" />
         </div>
 
         <div className="m-sum-card">
@@ -123,7 +91,6 @@ export default function MobileReport({ p, entries }) {
             <strong>Symptoms</strong>
             <small>{symptoms.length ? `${symptoms.length} observed` : 'No symptoms logged for this period'}</small>
           </div>
-          <ChevronRight size={15} aria-hidden="true" />
         </div>
 
         <div className="m-sum-card">
@@ -132,7 +99,6 @@ export default function MobileReport({ p, entries }) {
             <strong>Milestones</strong>
             <small>{milestones.length ? `${milestones.length} recorded moments` : `Stage: ${profileInfo(p).stage} · Age-aligned`}</small>
           </div>
-          <ChevronRight size={15} aria-hidden="true" />
         </div>
       </div>
 

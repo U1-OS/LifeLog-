@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, Check, ChevronLeft, Home, LockKeyhole, Moon, Menu, Plus, Sun } from 'lucide-react';
+import { ArrowRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, Check, ChevronLeft, Home, KeyRound, LockKeyhole, Moon, Menu, Plus, Sun } from 'lucide-react';
 import { localDay, profileInfo } from '../domain.js';
 import { AsyncForm } from '../ui.jsx';
 import { BrandMark, PageAtmosphere, ThemeEmoji } from '../Identity.jsx';
@@ -11,10 +11,12 @@ import {DraftStatus} from '../DraftStatus.jsx';
 import {useReminderAlerts} from '../reminderAlerts.js';
 import ReminderSettings from '../ReminderSettings.jsx';
 import AssistantDock from '../AssistantDock.jsx';
-import {LiveNotch} from '../LiveWidgets.jsx';
 import '../astra-ui.css';
 import MobileHome from './screens/MobileHome.jsx';
 import MobileMore from './screens/MobileMore.jsx';
+import MobileNight from './screens/MobileNight.jsx';
+import QuickLog, { RunningTimers } from './QuickLog.jsx';
+import { useNightView } from './useNightView.js';
 const MobileGrowth=lazy(()=>import('./screens/MobileGrowth.jsx'));
 const MobileTimeline=lazy(()=>import('./screens/MobileTimeline.jsx'));
 const MobileAssistant=lazy(()=>import('./screens/MobileAssistant.jsx'));
@@ -56,20 +58,31 @@ function decodeRoute(hash) {
   }
 }
 
+// Home-screen shortcut: /mobile/#Quick%20log opens Home with the logging sheet up.
+const QUICK_LOG_HASH = '#Quick%20log';
+
+function takeQuickLogHash() {
+  if (location.hash !== QUICK_LOG_HASH) return null;
+  history.replaceState(null, '', '#Overview');
+  return { kind: 'quick' };
+}
+
 export default function MobileApp() {
   const [id, setId] = useState('');
   const [page, setPage] = useState(() => decodeRoute(location.hash));
   const [day, setDay] = useState(localDay());
   const [filter, setFilter] = useState('all');
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(takeQuickLogHash);
   const workspace = useWorkspace(setModal);
   const { state, locked, error, setError, message, dark, setDark, tick, toast, refresh, mutate, enter, logout } = workspace;
+  const { night, nightSetting, setNight } = useNightView(workspace, tick);
   const alerts = useReminderAlerts(state?.reminders,tick,state?.me);
 
   useEffect(() => {
     const onHash = () => {
+      const quick = takeQuickLogHash();
       setPage(decodeRoute(location.hash));
-      setModal(null);
+      setModal(quick);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -156,6 +169,8 @@ export default function MobileApp() {
     selectProfile,
     tick,
     refresh,
+    nightSetting,
+    setNight,
     filterLog: (type, d) => { setFilter(type); setDay(d); go('Daily log'); },
   };
 
@@ -181,12 +196,12 @@ export default function MobileApp() {
           </div>
         )}
 
-        {(isHome||page==='Overview')&&<LiveNotch p={p} entries={entries} reminders={reminders} state={state} go={go} compact/>}
         <div className="m-header-actions">
           <AssistantDock key={p.id} inline compact {...{p,entries,reminders,page,go,openEntry,state,setModal,canEdit}}/>
-          <button type="button" className="iconbtn" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {night ? <button type="button" className="iconbtn" onClick={() => setNight('off')} aria-label="Leave night view"><Sun size={17} /></button>
+          : <button type="button" className="iconbtn" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
+          </button>}
           <button type="button" className="iconbtn bell" aria-label="Open reminders" onClick={() => go('Care planner')}>
             <Bell size={17} />{due.length > 0 && <i />}
           </button>
@@ -196,15 +211,21 @@ export default function MobileApp() {
       <main id="main-content" className="m-main" data-mood={mood} tabIndex={-1}>
         <PageAtmosphere key={page}/>
         <DraftStatus workspace={workspace}/>
+        {owner && state.me.keyIssued === false && (
+          <button type="button" className="m-key-prompt" onClick={() => setModal({ kind: 'key' })}>
+            <KeyRound size={22} aria-hidden="true" />
+            <span><strong>Save your access key</strong>Without one you can’t get back in after this session ends.</span>
+          </button>
+        )}
 
         <Suspense fallback={<p className="contextline" role="status">Opening view…</p>}>
-        {page === 'Overview' && <MobileHome {...sharedProps} />}
+        {page === 'Overview' && (night && p.kind !== 'pregnancy' ? <MobileNight {...sharedProps} /> : <MobileHome {...sharedProps} />)}
         {page === 'Growth & profile' && <MobileGrowth {...sharedProps} />}
         {page === 'Daily log' && <MobileTimeline {...sharedProps} />}
         {page === 'LifeLog assistant' && <MobileAssistant key={p.id} {...sharedProps} />}
         {page === 'Care planner' && <><MobilePlanner {...sharedProps}/><ReminderSettings alerts={alerts} csrf={state.csrf}/></>}
         {page === 'Health reports' && <MobileReport {...sharedProps} />}
-        {page === 'More' && <MobileMore go={go} simDevice={simDevice}/>}
+        {page === 'More' && <MobileMore {...{go, simDevice, nightSetting, setNight}}/>}
         {!['Overview', 'Growth & profile', 'Daily log', 'LifeLog assistant', 'Care planner', 'Health reports', 'More'].includes(page) && (
           <div className="m-studio-wrap" data-mood={pageFor(page).mood}>
             <h1 className="m-screen-title">{ROUTE_TITLES[page] || page}</h1>
@@ -220,6 +241,8 @@ export default function MobileApp() {
         </footer>
       </main>
 
+      <RunningTimers {...{ p, state, tick, page, canEdit, setModal, go }} />
+
       <nav className="m-tabbar" aria-label="Mobile navigation">
         {[
           ['Overview', 'Home', Home],
@@ -230,7 +253,7 @@ export default function MobileApp() {
         ].map(([target, label, Icon]) => {
           if (target === 'new-entry') return (
             <button key={target} type="button" className="m-tab m-tab-add"
-              aria-label="Add care entry" onClick={() => setModal({ kind: 'logpicker' })}>
+              aria-label="Add care entry" onClick={() => setModal({ kind: 'quick' })}>
               <span className="m-tab-add-icon"><Icon size={20} /></span>
               <span>{label}</span>
             </button>
@@ -242,7 +265,7 @@ export default function MobileApp() {
               type="button"
               className={active ? 'm-tab active' : 'm-tab'}
               aria-current={page === target ? 'page' : undefined}
-              onClick={() => go(target)}
+              onClick={() => { if (target === 'Daily log') setFilter('all'); go(target); }}
             >
               <Icon size={20} />
               <span>{label}</span>
@@ -251,7 +274,8 @@ export default function MobileApp() {
         })}
       </nav>
 
-      {modal && (
+      {modal?.kind === 'quick' && canEdit && <QuickLog key={p.id + (modal.only || '')} {...sharedProps} only={modal.only} />}
+      {modal && modal.kind !== 'quick' && (
         <Forms
           key={modal.kind + (modal.type || '')}
           {...sharedProps}
@@ -279,6 +303,8 @@ export default function MobileApp() {
           )}
         </div>
       )}
+
+      {night && <div className="m-night-tint" aria-hidden="true" />}
     </div>
   );
 }
