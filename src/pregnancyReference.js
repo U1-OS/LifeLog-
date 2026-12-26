@@ -34,25 +34,25 @@ const SIZE_COMPARISONS=[
   [7,'Blueberry'],[8,'Raspberry'],[9,'Cherry'],[10,'Kumquat'],
   [11,'Fig'],[12,'Plum'],[13,'Peapod'],[14,'Lemon'],
   [15,'Apple'],[16,'Avocado'],[17,'Pear'],[18,'Sweet potato'],
-  [19,'Mango'],[20,'Banana'],[21,'Carrot'],[22,'Spaghetti squash'],
+  [19,'Mango'],[20,'Banana'],[21,'Carrot'],[22,'Pawpaw'],
   [23,'Large mango'],[24,'Ear of corn'],[25,'Swede'],[26,'Spring onion bunch'],
-  [27,'Cauliflower'],[28,'Aubergine'],[29,'Butternut pumpkin'],[30,'Cabbage'],
-  [31,'Coconut'],[32,'Napa cabbage'],[33,'Pineapple'],[34,'Cantaloupe'],
-  [35,'Honeydew melon'],[36,'Romaine lettuce'],[37,'Swiss chard bunch'],[38,'Leek bunch'],
+  [27,'Cauliflower'],[28,'Eggplant'],[29,'Butternut pumpkin'],[30,'Cabbage'],
+  [31,'Coconut'],[32,'Wombok'],[33,'Pineapple'],[34,'Rockmelon'],
+  [35,'Honeydew melon'],[36,'Cos lettuce'],[37,'Silverbeet bunch'],[38,'Leek bunch'],
   [39,'Mini watermelon'],[40,'Small watermelon'],[41,'Watermelon'],[42,'Large watermelon']
 ];
 
 export function sizeComparison(week) {
   const w=Math.max(3,Math.min(42,Math.round(Number(week)||24)));
   const found=SIZE_COMPARISONS.find(([k])=>k===w)||SIZE_COMPARISONS[21];
-  const trimester=w<=13?'First trimester':w<=27?'Second trimester':'Third trimester';
+  const trimester=w<13?'First trimester':w<28?'Second trimester':'Third trimester';
   return {label:found[1],trimester,week:w};
 }
 
 export function australianAntenatalWeek(week) {
   const pbb='https://www.pregnancybirthbaby.org.au/pregnancy/antenatal-care-and-tests/antenatal-care-during-your-pregnancy';
   const nip='https://www.health.gov.au/topics/immunisation/when-to-get-vaccinated/national-immunisation-program-schedule';
-  if (week <= 13) {
+  if (week <= 12) {
     return {
       title:'First trimester · Early antenatal booking',
       checks:[

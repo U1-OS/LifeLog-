@@ -1,0 +1,24 @@
+.sleep-rhythm {--night:#5b53b5;--nap:#c26a2e;--other:#7d8396;margin:0;display:grid;gap:8px;min-width:0}
+:root[data-theme=dark] .sleep-rhythm {--night:#a79eff;--nap:#f0a368;--other:#a3a9bb}
+.sleep-rhythm ul {list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sleep-rhythm li {position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) 62px;gap:10px;align-items:center;font-size:12px}
+.sleep-rhythm-day {color:var(--sub)}
+.sleep-rhythm-total {text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.sleep-rhythm-track {position:relative;height:20px;border-radius:6px;overflow:hidden;
+  background:linear-gradient(90deg,var(--border) 1px,transparent 1px) 0 0/25% 100%,var(--tint)}
+.sleep-rhythm-track i {position:absolute;top:3px;bottom:3px;min-width:3px;border-radius:4px}
+.sleep-rhythm [data-kind=night] {background:var(--night)}
+.sleep-rhythm [data-kind=nap] {background:var(--nap)}
+.sleep-rhythm [data-kind=other] {background:repeating-linear-gradient(135deg,var(--other) 0 4px,transparent 4px 7px);outline:1px solid var(--other);outline-offset:-1px}
+.sleep-rhythm-track i[data-live] {border-radius:4px 0 0 4px;border-right:3px solid currentColor}
+.sleep-rhythm-key {display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--sub);font-size:12px}
+.sleep-rhythm-key span {display:inline-flex;align-items:center;gap:6px}
+.sleep-rhythm-key i {width:14px;height:10px;border-radius:3px}
+.sleep-rhythm-hours {padding:0 72px 0 68px;height:18px}
+.sleep-rhythm-hours span {position:relative;display:block}
+.sleep-rhythm-hours small {position:absolute;transform:translateX(-50%);color:var(--sub);font-size:11px;white-space:nowrap}
+.safe-sleep-list {margin:0;padding-left:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:6px 26px;font-size:14px}
+@media (max-width:520px) {
+  .sleep-rhythm li {grid-template-columns:44px minmax(0,1fr) 50px;gap:7px}
+  .sleep-rhythm-hours {padding:0 57px 0 51px}
+}

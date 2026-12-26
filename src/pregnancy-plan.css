@@ -4,3 +4,7 @@
 .pregnancy-plan fieldset legend {font-weight:700;padding-inline:5px}
 .pregnancy-plan .checkline {display:flex;gap:8px;align-items:center;padding:5px}
 .pregnancy-plan .control-label>svg {color:var(--accent)}
+.pregnancy-plan .preference-status {display:block;min-height:18px;color:var(--sub);font-weight:400}
+.pregnancy-plan .bag-progress {width:100%;height:10px;accent-color:var(--accent)}
+.pregnancy-plan .bag-item {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pregnancy-plan .bag-item .checkline {flex:1;min-height:36px;overflow-wrap:anywhere}

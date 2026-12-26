@@ -1,0 +1,32 @@
+.pregnancy-countdown {font-size:17px}
+.pregnancy-jumps {margin-top:14px}
+.pregnancy-trackers {align-items:start}
+.pregnancy-trackers h2,.pregnancy-plan h2 {scroll-margin-top:96px}
+.pregnancy-trackers h2:focus,.pregnancy-plan h2:focus {outline:none}
+.care-alert {border:1px solid #b3263f;border-left-width:5px;border-radius:12px;padding:13px 15px;background:#fff1f2;color:#5f1020;display:grid;gap:7px}
+:root[data-theme=dark] .care-alert {background:#3a141d;border-color:#ff8fa3;color:#ffe4e8}
+.contraction-live {display:grid;gap:10px;justify-items:center;text-align:center;padding:16px;border-radius:16px;background:var(--tint)}
+.contraction-live .bigvalue {font-size:clamp(44px,7vw,68px);line-height:1;font-variant-numeric:tabular-nums}
+.contraction-button {width:100%;min-height:64px;justify-content:center;font-size:17px}
+.contraction-button.is-running {outline:3px solid var(--accent);outline-offset:3px}
+.contraction-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+.contraction-summary>div {border:1px solid var(--border);border-radius:13px;padding:10px 12px}
+.contraction-summary dt {color:var(--sub);font-size:12px}
+.contraction-summary dd {margin:3px 0 0;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.contraction-table-wrap {overflow-x:auto}
+.contraction-table {width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.contraction-table th {text-align:left;color:var(--sub);font-weight:600;padding:6px 8px 6px 0}
+.contraction-table td {padding:8px 8px 8px 0;border-top:1px solid var(--border)}
+.care-guidance summary {cursor:pointer;font-weight:650;min-height:32px;align-content:center}
+.care-guidance p {margin:8px 0;font-size:14px;line-height:1.55}
+.movement-options {border:0;padding:0;margin:0;display:grid;gap:8px}
+.movement-options legend {font-weight:650;margin-bottom:8px;padding:0}
+.movement-options label {display:flex;align-items:center;gap:11px;min-height:48px;padding:10px 14px;border:1px solid var(--border);border-radius:13px;cursor:pointer}
+.movement-options label:has(input:checked) {border-color:var(--accent);background:var(--tint)}
+.movement-options input {width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+.movement-history {list-style:none;margin:0;padding:0;display:grid}
+.movement-history li {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 0;border-top:1px solid var(--border)}
+.movement-history button {text-align:left;overflow-wrap:anywhere}
+.movement-history small {color:var(--sub)}
+.week-highlights {margin:6px 0 10px;padding-left:18px;display:grid;gap:6px;line-height:1.5}
+@media (max-width:420px) {.contraction-summary {grid-template-columns:1fr 1fr}}
