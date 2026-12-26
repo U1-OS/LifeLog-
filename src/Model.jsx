@@ -429,7 +429,6 @@ export default function Model({week}) {
 
   const preview=status==='unavailable';
   const adjust=detail=>viewport.current?.adjust(detail);
-  const bpm=Math.round(158-Math.min(20,Math.max(0,(week-12)*0.75)));
   return <div className="modelwrap fetal-view">
     <div className="fetal-stage">
       <div className="modelcanvas" ref={host} data-status={status}
@@ -437,7 +436,7 @@ export default function Model({week}) {
         <span className="fetal-view-label">Week {week} · {week<5?'Early development':week<9?'Embryo':'Live 3D Baby'}</span>
         {!preview&&status==='ready'&&<span className="fetal-live-hud" aria-hidden="true">
           <i className="fetal-heart-dot"/>
-          <span>{babyStageNote(week,pose)} · ~{bpm} bpm ref</span>
+          <span>{babyStageNote(week,pose)}</span>
         </span>}
       </div>
       {preview&&<FetalPreview week={week} onRetry={()=>{setStatus('loading');setAttempt(value=>value+1);}}/>}

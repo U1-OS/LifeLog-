@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react';
-import {BookOpen,ChevronLeft,ChevronRight,Pause,Play,RotateCcw,Square,Star,Type,Volume2} from 'lucide-react';
+import {BookOpen,ChevronLeft,ChevronRight,MoonStar,Pause,Play,RotateCcw,Square,Star,Type,Volume2} from 'lucide-react';
 import {readingMinutes,storybooks,storyPages} from './storybooks.js';
 import {bibleStorybooks} from './bibleStorybooks.js';
 import SleepStudioNav from './SleepStudioNav.jsx';
@@ -53,7 +53,7 @@ export default function StoryLibrary({go}){
   };
   const narration=useStoryNarration(storyNarration[book.id],next=>{
     setPosition({index:next,direction:'forward'});
-    updatePrefs(current=>saveReadingPosition(current,book.id,next));
+    rememberPage(next);
   },()=>autoTurn.current?.checked);
   const swipe=useStorySwipe(direction=>turn(index+direction));
 
@@ -79,8 +79,15 @@ export default function StoryLibrary({go}){
     if(next<0||next>=pages.length||next===index)return;
     if(narration.state!=='idle')narration.seek(next);
     setPosition({index:next,direction:next<index?'back':'forward'});
-    updatePrefs(current=>saveReadingPosition(current,book.id,next));
+    rememberPage(next);
   }
+
+  // A finished story opens at its first page next time.
+  function rememberPage(next){
+    updatePrefs(current=>saveReadingPosition(current,book.id,next===pages.length-1?0:next));
+  }
+
+  const nextBook=visible[(visible.indexOf(book)+1)%visible.length];
 
   return <div className="studio-stack story-library" data-calm={prefs.calmView?'true':undefined}>
     <SleepStudioNav active="stories" go={go}/>
@@ -150,6 +157,11 @@ export default function StoryLibrary({go}){
           <button type="button" className="btn" disabled={isLast}
             onClick={()=>turn(index+1)}>Next page<ChevronRight size={17}/></button>
         </div>
+        {isLast&&<div className="story-finished" role="group" aria-label="After this story">
+          {nextBook&&nextBook.id!==book.id&&<button type="button" className="btn" onClick={()=>openBook(nextBook.id)}><BookOpen size={16}/>Next: {nextBook.title}</button>}
+          <button type="button" className="btn" onClick={()=>turn(0)}><RotateCcw size={15}/>Read again</button>
+          <button type="button" className="btn" onClick={()=>go('Sleep sounds')}><MoonStar size={16}/>Sleep sounds</button>
+        </div>}
         {pages.length>1&&<p className="story-swipe-hint">Swipe left or right to turn pages</p>}
       </article>
       <section className="card stack story-shelf" aria-label="Story library">

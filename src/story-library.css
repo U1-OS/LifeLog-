@@ -311,3 +311,4 @@
   line-height:1.72;
   overflow-wrap:anywhere;
 }
+.story-finished {display:flex;flex-wrap:wrap;gap:9px;justify-content:center;padding-top:12px}

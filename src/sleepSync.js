@@ -1,47 +1,57 @@
 import { profileInfo } from './domain.js';
+import { latestCompletedSleep } from './sleepSummary.js';
 
-const AWAKE_GUIDE = {
-  Newborn: { minAwakeMin: 40, maxAwakeMin: 65, feedIntervalMin: 180, label: 'Newborn (0–1 mo)' },
-  Baby: { minAwakeMin: 90, maxAwakeMin: 150, feedIntervalMin: 210, label: 'Baby (1–12 mo)' },
-  Toddler: { minAwakeMin: 240, maxAwakeMin: 360, feedIntervalMin: 240, label: 'Toddler (1–3 y)' },
-  Child: { minAwakeMin: 360, maxAwakeMin: 720, feedIntervalMin: 300, label: 'Child (4–12 y)' },
-  Teen: { minAwakeMin: 480, maxAwakeMin: 900, feedIntervalMin: 360, label: 'Teen (13–18 y)' },
-  Adult: { minAwakeMin: 480, maxAwakeMin: 960, feedIntervalMin: 360, label: 'Adult' },
-};
+const TIRED_SIGNS = 'https://raisingchildren.net.au/babies/sleep/understanding-sleep/tired-signs';
+const NEWBORN_SLEEP = 'https://raisingchildren.net.au/newborns/sleep/understanding-sleep/newborn-sleep';
+const BABY_SLEEP = 'https://raisingchildren.net.au/babies/sleep/understanding-sleep/baby-sleep-2-12-months';
+const ALL_AGES = 'https://raisingchildren.net.au/newborns/sleep/understanding-sleep/about-sleep';
+const MINUTE = 60000;
+// Past this, a sleep was probably missed from the log.
+const STALE_MINUTES = 12 * 60;
+
+// Raising Children Network ranges, checked December 2026.
+const GUIDES = [
+  { below: 3, label: 'Newborn (under 3 months)', minAwakeMin: 60, maxAwakeMin: 90, sleepHours: '14–17 hours in every 24', sleepSource: NEWBORN_SLEEP },
+  { below: 6, label: 'Baby (3–6 months)', minAwakeMin: 90, maxAwakeMin: 180, sleepHours: '12–15 hours in every 24', sleepSource: BABY_SLEEP },
+  { below: 12, label: 'Baby (6–12 months)', minAwakeMin: 120, maxAwakeMin: 180, sleepHours: '11–14 hours in every 24 by their first birthday', sleepSource: BABY_SLEEP },
+  { below: 36, label: 'Toddler (1–3 years)', sleepHours: '11–14 hours in every 24', sleepSource: ALL_AGES },
+  { below: 60, label: 'Child (3–5 years)', sleepHours: '10–13 hours a night', sleepSource: ALL_AGES },
+  { below: 144, label: 'Child (5–11 years)', sleepHours: '9–11 hours a night', sleepSource: ALL_AGES },
+  { below: 216, label: 'Teen', sleepHours: '8–10 hours a night', sleepSource: ALL_AGES },
+];
+
+export function sleepGuide(p) {
+  if (!p || p.kind === 'pregnancy') return null;
+  const { months } = profileInfo(p);
+  return GUIDES.find(guide => months < guide.below) || null;
+}
 
 export function computeSleepFeedSync(p, entries, state, now = Date.now()) {
-  if (!p || p.kind === 'pregnancy') return null;
-  const info = profileInfo(p);
-  const guide = AWAKE_GUIDE[info.stage] || AWAKE_GUIDE.Newborn;
-  const active = (entries || []).filter(e => !e.archived);
-  const lastFeed = active
-    .filter(e => e.type === 'feed' || e.type === 'breastfeed')
-    .sort((a, b) => b.at.localeCompare(a.at))[0] || null;
-  const lastSleep = active
-    .filter(e => e.type === 'sleep')
-    .sort((a, b) => b.at.localeCompare(a.at))[0] || null;
+  const guide = sleepGuide(p);
+  if (!guide?.minAwakeMin) return null;
+  const feeds = (entries || []).filter(row => !row.archived && (row.type === 'feed' || row.type === 'breastfeed') && Date.parse(row.at) <= now);
+  const lastFeed = feeds.reduce((latest, row) => (!latest || row.at > latest.at ? row : latest), null);
+  const completed = latestCompletedSleep(entries, now);
   const activeTimer = state?.sleepTimers?.[p.id] || null;
+  const awakeMinutes = completed?.awakeMinutes ?? null;
 
-  const lastSleepEndMs = lastSleep ? Date.parse(lastSleep.at) : null;
-  const lastFeedMs = lastFeed ? Date.parse(lastFeed.at) : null;
+  let status = 'before';
+  if (activeTimer) status = 'asleep';
+  else if (awakeMinutes === null || awakeMinutes > STALE_MINUTES) status = 'unknown';
+  else if (awakeMinutes > guide.maxAwakeMin) status = 'past';
+  else if (awakeMinutes >= guide.minAwakeMin) status = 'within';
 
-  const targetSleepAtMs = activeTimer
-    ? null
-    : (lastSleepEndMs ? lastSleepEndMs + Math.round((guide.minAwakeMin + guide.maxAwakeMin) / 2) * 60000 : now + guide.minAwakeMin * 60000);
-  const targetFeedAtMs = lastFeedMs
-    ? lastFeedMs + guide.feedIntervalMin * 60000
-    : now + guide.feedIntervalMin * 60000;
-
+  const known = status !== 'asleep' && status !== 'unknown';
   return {
-    stage: info.stage,
     guide,
+    status,
     activeTimer,
     lastFeed,
-    lastSleep,
-    targetSleepAtMs,
-    targetFeedAtMs,
-    eatPlaySleepPhase: activeTimer
-      ? 'Sleep (resting now)'
-      : (lastFeedMs && (!lastSleepEndMs || lastFeedMs > lastSleepEndMs) ? 'Play / Awake time after feed' : 'Eat · Next feed approaching'),
+    lastSleep: completed?.entry || null,
+    awakeMinutes,
+    feedMinutes: lastFeed ? Math.max(0, Math.floor((now - Date.parse(lastFeed.at)) / MINUTE)) : null,
+    windowStartMs: known ? completed.endedAtMs + guide.minAwakeMin * MINUTE : null,
+    windowEndMs: known ? completed.endedAtMs + guide.maxAwakeMin * MINUTE : null,
+    source: TIRED_SIGNS,
   };
 }

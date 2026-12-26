@@ -256,3 +256,26 @@ test('dedicated mobile build is served separately at /mobile/', async () => {
   const html = await mobileRes.text();
   assert.match(html, /LifeLog Mobile/);
 });
+test('sleep times can be set after the fact, and a mistaken timer leaves no entry',async()=>{
+  const profile=owner.profiles[0].id;
+  const minutesAgo=n=>new Date(Date.now()-n*60000).toISOString();
+  const timers=async()=>(await call('state',undefined,owner)).data.sleepTimers;
+  const count=async()=>(await call('state',undefined,owner)).data.entries.filter(row=>row.type==='sleep').length;
+  assert.equal((await call('sleep-start',{profile,startedAt:new Date(Date.now()+3600000).toISOString()},owner)).status,400);
+  assert.equal((await call('sleep-start',{profile,startedAt:minutesAgo(1500)},owner)).status,400);
+  const before=await count();
+  assert.equal((await call('sleep-start',{profile,startedAt:minutesAgo(30)},owner)).status,200);
+  let id=(await timers())[profile].id;
+  assert.equal((await call('sleep-end',{profile,id,endedAt:minutesAgo(40)},owner)).status,400);
+  const ended=await call('sleep-end',{profile,id,endedAt:minutesAgo(10)},owner);
+  assert.equal(ended.status,200);
+  const saved=(await call('state',undefined,owner)).data.entries.find(row=>row.id===ended.data.entryId);
+  assert.equal(saved.value,20);
+  assert.equal((await call('sleep-start',{profile},owner)).status,200);
+  id=(await timers())[profile].id;
+  assert.equal((await call('sleep-cancel',{profile,id:'other'},owner)).status,200);
+  assert.ok((await timers())[profile]);
+  assert.equal((await call('sleep-cancel',{profile,id},owner)).status,200);
+  assert.equal((await timers())[profile],undefined);
+  assert.equal(await count(),before+1);
+});

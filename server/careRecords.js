@@ -3,7 +3,17 @@ import {recordAudit} from './store.js';
 import {fields,str,choice,instant,profileDate,entry,fail} from './validation.js';
 import {nextDue,sleepFeedOptions,sleepHealthOptions} from '../src/domain.js';
 import {amendEntry} from './entryHistory.js';
+import {updateBirthPlan} from './pregnancyPlan.js';
 import {DOCTOR_ROLES} from '../src/australianDoctors.js';
+
+// A caregiver can say when a sleep began or ended, up to a day ago.
+function sleepMoment(value,now){
+ if(value===undefined)return new Date(now).toISOString();
+ const at=instant(value),ms=Date.parse(at);
+ if(ms>now+60000)fail(400,'Choose a time that has already passed.');
+ if(ms<now-86400000)fail(400,'Choose a time within the last 24 hours.');
+ return ms>now?new Date(now).toISOString():at;
+}
 
 export function writeCareRecord({store,path,b,m,members,canAccessProfile}){
  if(m.role==='viewer')fail(403,'Read-only access.');
@@ -16,28 +26,36 @@ export function writeCareRecord({store,path,b,m,members,canAccessProfile}){
  if(path==='/api/profile-delete'){if(m.role!=='owner')fail(403,'Owner access required.');fields(b,['profile']);if(s.profiles.length<=1)fail(400,'Keep at least one family profile.');s.profiles=s.profiles.filter(x=>x.id!==p.id);s.entries=s.entries.filter(e=>e.profile!==p.id);s.reminders=s.reminders.filter(r=>r.profile!==p.id);if(s.sleepTimers)delete s.sleepTimers[p.id];if(s.feedTimers)delete s.feedTimers[p.id];if(s.doctors)s.doctors=s.doctors.filter(d=>d.profile!==p.id);recordAudit(s,m,'PROFILE_DELETED',{profile:p.id});return;}
  if(path==='/api/birth'){if(m.role!=='owner')fail(403,'Owner access required.');fields(b,['profile','date','name']);if(p.kind!=='pregnancy')fail(400,'Birth already recorded.');const born=profileDate(b.date,'born');if(Math.abs(Date.parse(born)-Date.parse(p.date))>280*86400000)fail(400,'Check birth date against due date.');p.dueDate=p.date;p.date=born;p.kind='born';p.name=str(b.name,48);}
  else if(path==='/api/sleep-start'){
-   fields(b,['profile','sleepKind','feedBefore','sleepHealth','detail']);
+   fields(b,['profile','sleepKind','feedBefore','sleepHealth','detail','startedAt']);
    if(p.kind!=='born')fail(400,'Select a child profile to track sleep.');
    const sleepKind=b.sleepKind===undefined?undefined:choice(b.sleepKind,['nap','night']);
    const feedBefore=b.feedBefore&&b.feedBefore!==''?choice(b.feedBefore,Object.keys(sleepFeedOptions)):undefined;
    const sleepHealth=b.sleepHealth&&b.sleepHealth!==''?choice(b.sleepHealth,Object.keys(sleepHealthOptions)):undefined;
    const detail=b.detail?str(b.detail,180,0):undefined;
+   const at=sleepMoment(b.startedAt,Date.now());
    s.sleepTimers??={};
-   s.sleepTimers[p.id]??={id:randomUUID(),at:new Date().toISOString(),by:m.name,sleepKind,feedBefore,sleepHealth,detail};
+   s.sleepTimers[p.id]??={id:randomUUID(),at,by:m.name,sleepKind,feedBefore,sleepHealth,detail};
  }
  else if(path==='/api/sleep-end'){
-   fields(b,['profile','id','feedBefore','sleepHealth','detail']);
+   fields(b,['profile','id','feedBefore','sleepHealth','detail','endedAt']);
    const timer=s.sleepTimers?.[p.id];
    if(!timer||timer.id!==b.id)return;
    if(s.entries.length>=50000)fail(400,'Local demo capacity reached.');
-   const at=new Date().toISOString();
+   const at=sleepMoment(b.endedAt,Date.now());
+   if(b.endedAt!==undefined&&at<=timer.at)fail(400,'The wake time must be after the sleep started.');
    const minutes=Math.max(1,Math.round((Date.parse(at)-Date.parse(timer.at))/60000));
    const feedBefore=b.feedBefore&&b.feedBefore!==''?choice(b.feedBefore,Object.keys(sleepFeedOptions)):timer.feedBefore;
    const sleepHealth=b.sleepHealth&&b.sleepHealth!==''?choice(b.sleepHealth,Object.keys(sleepHealthOptions)):timer.sleepHealth;
    const noteText=b.detail?str(b.detail,180,0):timer.detail;
-   s.entries.push({id:randomUUID(),profile:p.id,type:'sleep',at,recordedAt:at,value:minutes,detail:noteText||'Timed sleep',by:m.name,startedAt:timer.at,startedBy:timer.by,sleepKind:timer.sleepKind,feedBefore,sleepHealth});
+   entryId=randomUUID();
+   s.entries.push({id:entryId,profile:p.id,type:'sleep',at,recordedAt:new Date().toISOString(),value:minutes,detail:noteText||'Timed sleep',by:m.name,startedAt:timer.at,startedBy:timer.by,sleepKind:timer.sleepKind,feedBefore,sleepHealth});
    delete s.sleepTimers[p.id];
  }
+ else if(path==='/api/sleep-cancel'){
+   fields(b,['profile','id']);
+   if(s.sleepTimers?.[p.id]?.id===b.id)delete s.sleepTimers[p.id];
+ }
+ else if(path==='/api/pregnancy-plan')updateBirthPlan(b,p);
  else if(path==='/api/feed-start'){
    fields(b,['profile','kind','side']);
    if(p.kind!=='born')fail(400,'Select a child profile to track feeding.');

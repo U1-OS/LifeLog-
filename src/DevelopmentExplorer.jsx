@@ -1,50 +1,14 @@
 import React,{lazy,Suspense,useState} from 'react';
 import {ArrowLeft,ArrowRight,ArrowUpRight,Bone,Columns2,Radius,Ruler,Scale} from 'lucide-react';
 import {Tile} from './ui.jsx';
-import {dateLabel,guides} from './domain.js';
+import {dateLabel} from './domain.js';
 import {weekReference,weightSeries,WHO_FEMUR_SOURCE,WHO_HEAD_SOURCE,WHO_WEIGHT_SOURCE} from './pregnancyReference.js';
+import {weekHighlight} from './weekHighlights.js';
 import FetalPreview from './FetalPreview.jsx';
 const Model=lazy(()=>import('./Model.jsx'));
 const weeks=new Intl.NumberFormat('en-AU');
 const atlasWeeks=[4,8,12,20,28,36,40];
 const weightPoints=weightSeries.map(({week,weight})=>[(week-14)*10+8,65-weight*.016]);
-
-function weekMilestoneNote(week){
-  if(week<9)return 'Tiny bud limbs and early heart rhythm are beginning to form.';
-  if(week<14)return 'Baby is flexing arms and legs gently as fingers and toes take shape.';
-  if(week<20)return 'Fine movements, swallowing amniotic fluid and tiny stretches emerge.';
-  if(week<28)return 'Baby can hear soothing voices, suck thumbs and cycle through active sleep.';
-  if(week<35)return 'Eyelids blink softly, practice breathing deepens and playful kicks grow stronger.';
-  return 'Cheeks round out, lanugo softens and baby practises rhythmic womb breathing for birth.';
-}
-
-function weekSystemsSummary(week){
-  if(week<13)return [
-    ['Organ formation','Major organs & neural tube establishing'],
-    ['Limbs','Tiny fingers, toes & subtle flexes'],
-    ['Heart rate','Rapid rhythmic fetal beat'],
-  ];
-  if(week<20)return [
-    ['Movement','Early fluid glides & gentle stretches'],
-    ['Senses','Taste buds & light sensitivity begin'],
-    ['Skeleton','Soft cartilage hardening into bone'],
-  ];
-  if(week<28)return [
-    ['Hearing','Recognises muted voice & heartbeat'],
-    ['Sleep cycles','Alternating quiet rest & playful rolls'],
-    ['Breathing','Practising rhythmic chest expansion'],
-  ];
-  if(week<35)return [
-    ['Vision','Eyelids open & respond to soft glow'],
-    ['Brain','Rapid cortical folding & dream sleep'],
-    ['Growth','Adding healthy subcutaneous warmth'],
-  ];
-  return [
-    ['Position','Settling deeper into newborn posture'],
-    ['Lungs','Surfactant & practice breaths maturing'],
-    ['Readiness','Plump cheeks, grasping & sucking reflex'],
-  ];
-}
 
 function WeightTrend({week,weight}) {
   const point=weightPoints[week-14];
@@ -106,6 +70,7 @@ export default function DevelopmentExplorer({p,week,setWeek,currentWeek}) {
   const [comparison,setComparison]=useState(null);
   const trimester=week<13?'First':week<28?'Second':'Third';
   const ref=weekReference(week);
+  const highlight=weekHighlight(week);
   const current=Math.max(1,Math.min(42,currentWeek??24));
   return <section className="card pregnancy-explorer">
     <div className="spread explorer-heading">
@@ -153,15 +118,10 @@ export default function DevelopmentExplorer({p,week,setWeek,currentWeek}) {
         <WeightTrend week={week} weight={ref.weight}/>
         <div className="fetal-milestone-note">
           <strong>Week {week} development highlight</strong>
-          <p>{weekMilestoneNote(week)}</p>
-          <div className="fetal-system-pills">
-            {weekSystemsSummary(week).map(([title,detail])=><div className="fetal-system-pill" key={title}>
-              <small>{title}</small><span>{detail}</span>
-            </div>)}
-          </div>
+          <ul className="week-highlights">{highlight.points.map(point=><li key={point}>{point}</li>)}</ul>
+          <a className="link" href={highlight.sourceUrl} target="_blank" rel="noreferrer">{highlight.sourceName} <ArrowUpRight size={14}/></a>
         </div>
         <p className="contextline">Published reference figures describe how babies typically grow. Your care team can interpret measurements from your scans.</p>
-        <a className="link" href={guides.pregnancy} target="_blank" rel="noreferrer">Australian week-by-week guide <ArrowUpRight size={14}/></a>
       </div>
     </div>}
     <p className="contextline explorer-note">{p&&<>Estimated due date {dateLabel(p.date)}. </>}These artistic illustrations are enlarged for viewing. They do not represent your baby’s measurements and await independent clinical review.</p>
