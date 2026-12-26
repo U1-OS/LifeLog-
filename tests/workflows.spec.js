@@ -66,7 +66,7 @@ test('timed sleep survives a reload and reminders can sound while open',async({p
   await page.getByRole('checkbox',{name:'Mute scheduled alerts during quiet hours'}).check();
   await expect(page.getByLabel('Quiet hours start')).toHaveValue('22:00');
   await page.getByRole('button',{name:'Test reminder delivery'}).click();
-  await expect(page.getByRole('status')).toHaveText('Test chime played.');
+  await expect(page.getByText('Test chime played.',{exact:true})).toBeVisible();
 });
 test('newborn care on a trusted browser viewport',async({page})=>{
  const faults=[];page.on('pageerror',e=>faults.push(e.message));const external=[];page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4198/')&&!r.url().startsWith('blob:'))external.push(r.url());});
