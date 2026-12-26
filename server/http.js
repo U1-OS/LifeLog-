@@ -9,7 +9,7 @@ const mobile=resolve(project,'dist-mobile');
 const types={
   '.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2',
   '.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml',
-  '.ico':'image/x-icon','.gz':'application/gzip','.wasm':'application/wasm',
+  '.json':'application/json','.ico':'image/x-icon','.gz':'application/gzip','.wasm':'application/wasm',
   '.webmanifest':'application/manifest+json','.mp4':'video/mp4','.m4a':'audio/mp4',
 };
 

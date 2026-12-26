@@ -8,13 +8,15 @@ LifeLog maintains **two distinct builds** tailored to their form factors, plus d
 
 ## 1. Instant App Install (Zero Extra Tools Required)
 
-Start the local app (`npm run build && npm start`), then open `http://127.0.0.1:4173/mobile/` on phone/tablet or `http://127.0.0.1:4173/` on PC:
+Start the local app (`npm run build && npm start`), then open `http://127.0.0.1:4173/mobile/` for the mobile layout and `http://127.0.0.1:4173/` for the full workspace on the same computer. Use fictional data only.
+
+On an actual phone or tablet, `127.0.0.1` points to the device itself, not your PC. Follow the [private HTTPS test setup](private-https-test.md) and enroll the device before trying installation. Do not expose the prototype to the public internet. For an approved private demo at a reachable trusted origin:
 
 - **iPhone & iPad (Safari):** Open in Safari, tap the **Share** button, and choose **Add to Home Screen**. Uses `public/icons/icon-180.png`, safe-area viewport inset support, and standalone iOS web-app metadata.
 - **Android Phone & Tablet (Chrome / Edge):** Tap **Install App** (or in-app under **Connected devices -> Install LifeLog on iPhone, iPad, Android & PC**) or choose **Install app** from the browser menu. Uses adaptive maskable icon `public/icons/icon-maskable-512.png`.
 - **Windows / macOS / Linux PC (Chrome / Edge):** Click the **Install** icon in the address bar or the **Install LifeLog App** button inside **Connected devices**.
 
-> Privacy guarantee: `/sw.js` caches only static UI shell assets and **never** caches `/api/*` encrypted responses or family records.
+> The service worker is designed to cache only the static app shell and its build assets, excluding API responses and family records. Independent security and privacy review remains a release gate.
 
 ---
 

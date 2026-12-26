@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {defineConfig} from 'vite';
+import {assetList} from './scripts/vite-asset-list.js';
 
 const assets = {
   'worker.min.js':'tesseract.js/dist/worker.min.js',
@@ -25,7 +26,7 @@ export default defineConfig({
       },
     },
   },
-  plugins:[{
+  plugins:[assetList(),{
     name:'local-ocr-assets',
     apply:'build',
     generateBundle() {

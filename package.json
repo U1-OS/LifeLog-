@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "description": "LifeLog · Private Family Care — Security-first Australian pregnancy & child care workspace with AES-256-GCM SQLite storage, 3D Pregnancy Studio, doctor linking, Feeding Lab, Sleep Studio and AU Baby Catalogue.",
   "license": "MIT",
-  "homepage": "https://github.com/U1-AU/LifeLog-BabyTracker#readme",
+  "homepage": "https://github.com/U1-AU/lifelog-care#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/U1-AU/LifeLog-BabyTracker.git"
+    "url": "git+https://github.com/U1-AU/lifelog-care.git"
   },
   "bugs": {
-    "url": "https://github.com/U1-AU/LifeLog-BabyTracker/issues"
+    "url": "https://github.com/U1-AU/lifelog-care/issues"
   },
   "scripts": {
     "test": "node --test tests/*.test.js",

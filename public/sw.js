@@ -1,8 +1,40 @@
-const CACHE = 'lifelog-shell-v4';
+const CACHE = 'lifelog-shell-v5';
 const RECEIPTS = 'lifelog-push-receipts';
 
+// The first page loads before this worker controls it, and other screens load
+// their code on demand. Save every build asset so both still work offline.
+async function saveAssets(shell, resultingClientId) {
+  const cache = await caches.open(CACHE);
+  const list = await fetch(shell + 'assets/files.json');
+  if (!list.ok) return;
+  const wanted = (await list.json()).map(name => new URL(shell + 'assets/' + name, self.location.origin).href);
+  const saved = new Set((await cache.keys()).map(request => request.url));
+  await Promise.all(wanted.filter(url => !saved.has(url)).map(async url => {
+    const response = await fetch(url);
+    if (!response.ok) throw Error('Asset unavailable');
+    await cache.put(url, response);
+  }));
+  // Drop files from older builds, unless another window may still need them.
+  const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+  if (!resultingClientId || windows.some(client => client.id !== resultingClientId)) return;
+  const prefix = new URL(shell + 'assets/', self.location.origin).href;
+  await Promise.all([...saved].filter(url => url.startsWith(prefix) && !wanted.includes(url)).map(url => cache.delete(url)));
+}
+
+async function saveOpenShells() {
+  const cache = await caches.open(CACHE);
+  const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+  const shells = new Set(windows.map(client => new URL(client.url).pathname.startsWith('/mobile/') ? '/mobile/' : '/'));
+  await Promise.all([...shells].map(async shell => {
+    const page = await fetch(shell);
+    if (page.ok) await cache.put(shell, page);
+    await saveAssets(shell);
+  }));
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(self.skipWaiting());
+  // A failed download must not block reminders or updates; the next visit retries.
+  event.waitUntil(saveOpenShells().catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -18,8 +50,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  const isPage = request.mode === 'navigate';
-  const isAsset = /^\/(mobile\/)?assets\//.test(url.pathname);
+  // Hash routes all share one of two HTML shells. Visiting an asset directly
+  // must never replace the cached HTML used to restart the app offline.
+  const navigation = request.mode === 'navigate';
+  const isPage = navigation && ['/', '/index.html', '/mobile', '/mobile/', '/mobile/index.html'].includes(url.pathname);
+  const isAsset = !navigation && /^\/(mobile\/)?assets\//.test(url.pathname);
   if (!isPage && !isAsset) return;
   const shell = url.pathname.startsWith('/mobile') ? '/mobile/' : '/';
 
@@ -31,7 +66,10 @@ self.addEventListener('fetch', event => {
     }
     try {
       const response = await fetch(request);
-      if (response.ok) await cache.put(isPage ? shell : request, response.clone()).catch(() => {});
+      if (response.ok) {
+        await cache.put(isPage ? shell : request, response.clone()).catch(() => {});
+        if (isPage) event.waitUntil(saveAssets(shell, event.resultingClientId).catch(() => {}));
+      }
       return response;
     } catch {
       const cached = await cache.match(isPage ? shell : request);

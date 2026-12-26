@@ -1,0 +1,91 @@
+name: Quality
+# Validation only: no deployment, external provider credentials, or real family records.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      # API tests exercise the built /mobile/ route, so build first.
+      - run: npm run build
+      - run: npm test
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {browser: chromium, projects: "--project=desktop-chromium --project=android-phone --project=android-tablet"}
+          - {browser: firefox, projects: "--project=desktop-firefox"}
+          - {browser: webkit, projects: "--project=desktop-webkit --project=iphone-webkit --project=ipad-webkit"}
+    name: browser-tests (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Runners have no sound card, and Firefox will not start audio without one.
+      - name: Add a silent virtual speaker
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+          pactl set-default-sink silent
+      - run: npm run test:ui -- --reporter=list ${{ matrix.projects }}
+
+  accessibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Audit built loopback app using temporary fictional records
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/ui-server.js &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in {1..60}; do
+            if curl --noproxy '*' -fsS http://127.0.0.1:4198/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          LIFELOG_AUDIT_ORIGIN=http://127.0.0.1:4198 node tests/accessibility-audit.js

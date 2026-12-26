@@ -2,6 +2,7 @@ import { readFileSync, renameSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { assetList } from './scripts/vite-asset-list.js';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
@@ -34,6 +35,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    assetList(),
     {
       name: 'lifelog-mobile-bundle',
       apply: 'build',

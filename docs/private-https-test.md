@@ -27,7 +27,7 @@ LIFELOG_CLIENT_CA=.private/push-lan/root.pem \
 LIFELOG_DEVICE_ALLOWLIST=.private/push-lan/device-allowlist.txt \
 LIFELOG_PUSH_WORKER_BOOTSTRAP=1 \
 LIFELOG_DATA=.private/push-lan/demo \
-LIFELOG_PUSH_SUBJECT=https://github.com/U1-OS/LifeLog-/issues \
+LIFELOG_PUSH_SUBJECT=https://github.com/U1-AU/lifelog-care/issues \
 npm run start:trusted
 ```
 

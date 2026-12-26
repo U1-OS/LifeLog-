@@ -43,14 +43,16 @@
 You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```bash
-git clone https://github.com/U1-AU/LifeLog-BabyTracker.git
-cd LifeLog-BabyTracker
+git clone https://github.com/U1-AU/lifelog-care.git
+cd lifelog-care
 npm ci
 npm run build
 npm start
 ```
 
-Then open <http://127.0.0.1:4173>. The first start makes a private workspace with sample data in `.private/family.sqlite`.
+Then open <http://127.0.0.1:4173> and choose **Explore fictional demo**. This creates a private sample workspace in `.private/family.sqlite`. You can preview the mobile layout at <http://127.0.0.1:4173/mobile/> on the same computer. Do not enter real family records in this prototype.
+
+The loopback address is reachable only on the computer running LifeLog. For a separate phone or tablet, use the [restricted private HTTPS test setup](docs/private-https-test.md) with fictional data. Native packages are experimental and not yet cleared for distribution.
 
 ## Privacy
 
@@ -61,11 +63,14 @@ Then open <http://127.0.0.1:4173>. The first start makes a private workspace wit
 
 ## Develop
 
+The [Quality workflow](https://github.com/U1-AU/lifelog-care/actions/workflows/quality.yml) checks the locked dependency install, both builds, unit/API tests, automated browser workflows and accessibility. Automated checks do not establish clinical safety, security, or accessibility conformance.
+
 ```bash
+npm run build                  # API tests exercise generated web/mobile assets
 npm test                       # unit and encrypted API tests
 npx playwright install chromium firefox webkit
 npm run test:ui                # browser tests
-node tests/accessibility-audit.js   # needs the app running
+node tests/accessibility-audit.js   # run against the built loopback demo
 ```
 
 Built with React 19, Vite, Three.js and the Node.js standard library. More reading: [features and local modes](docs/features.md), [desktop and phone apps](docs/native-apps.md), [product audit](docs/product-audit.md), [contributing](CONTRIBUTING.md).

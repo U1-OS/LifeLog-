@@ -20,3 +20,11 @@ Build PLANET U1 Discord hub with dedicated LifeLog section, live animated banner
 ```text
 LifeLog · Private Family Care — master build prompt (docs/LIFELOG-MASTER-PROMPT.md): React + Vite + Node 24 + SQLite + Three.js 3D Pregnancy Studio, Today, Family Handoff, Lifetime Log, Sleep Studio, Feeding Lab, Care Planner, Growth & Reports, LifeLog Assistant, Care Team & Privacy.
 ```
+
+## 2026-12-26 — Repository release-readiness swarm
+- **Tool:** Codex
+- **Outcome:** Proposed isolated PR for quality CI, offline shell safety, accessibility failure detection and corrected installation instructions. Clinical/security gates preserved; no deployment or release.
+
+```text
+Fix all repos, polish do what ever you need, swarm
+```
