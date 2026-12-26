@@ -21,6 +21,7 @@ import '../lifelog-reframe.css';
 import '../family.css';
 import '../new-ui.css';
 import MobileApp from './MobileApp.jsx';
+import './phone.css';
 
 createRoot(document.getElementById('root')).render(<MobileApp />);
 

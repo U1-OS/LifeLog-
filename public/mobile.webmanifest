@@ -46,6 +46,17 @@
   ],
   "shortcuts": [
     {
+      "name": "Log Care",
+      "short_name": "Log",
+      "url": "/mobile/#Quick%20log",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Today Overview",
       "short_name": "Today",
       "url": "/mobile/#Overview",

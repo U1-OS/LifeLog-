@@ -1,26 +1,13 @@
 import React, { useState } from 'react';
 import { CalendarDays, ChevronRight, Milk, Pill, Plus, Square, CheckSquare, Syringe } from 'lucide-react';
-import { clock, dateLabel } from '../../domain.js';
+import { clock, dateLabel, localDay, shiftDay } from '../../domain.js';
 import { Empty } from '../../ui.jsx';
 
 export default function MobilePlanner({ reminders, openRem, tick, state, canEdit, setModal }) {
   const [cat, setCat] = useState('All');
   const [showDone, setShowDone] = useState(false);
-  const [switches, setSwitches] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('lifelog-mobile-rem-toggles') || '{"Feeding":true,"Medication":true}');
-    } catch {
-      return { Feeding: true, Medication: true };
-    }
-  });
-
-  function toggleGroup(key) {
-    setSwitches((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try { localStorage.setItem('lifelog-mobile-rem-toggles', JSON.stringify(next)); } catch {}
-      return next;
-    });
-  }
+  const today = localDay(tick);
+  const dueDay = (at) => ({ [today]: 'Today', [shiftDay(today, 1)]: 'Tomorrow', [shiftDay(today, -1)]: 'Yesterday' }[localDay(at)] || dateLabel(at));
 
   const catMatch = {
     All: () => true,
@@ -34,12 +21,12 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
     .filter(catMatch[cat] || catMatch.All);
 
   const sections = [
-    { key: 'Feeding', label: 'Feeding Reminders', Icon: Milk, colour: 'violet', hasSwitch: true, list: rows.filter((r) => r.category === 'Feeding') },
-    { key: 'Medication', label: 'Medication Reminders', Icon: Pill, colour: 'mint', hasSwitch: true, list: rows.filter((r) => r.category === 'Medication') },
+    { key: 'Feeding', label: 'Feeding Reminders', Icon: Milk, colour: 'violet', list: rows.filter((r) => r.category === 'Feeding') },
+    { key: 'Medication', label: 'Medication Reminders', Icon: Pill, colour: 'mint', list: rows.filter((r) => r.category === 'Medication') },
     { key: 'Appointment', label: 'Appointments', Icon: CalendarDays, colour: 'blue', list: rows.filter((r) => r.category === 'Appointment') },
     { key: 'Vaccination', label: 'Vaccinations', Icon: Syringe, colour: 'mint', list: rows.filter((r) => r.category === 'Vaccination') },
     { key: 'Tasks', label: 'Caregiver Tasks', Icon: CheckSquare, colour: 'blue', list: rows.filter((r) => !['Feeding', 'Medication', 'Appointment', 'Vaccination'].includes(r.category)) },
-  ].filter((sec) => sec.list.length > 0 || (cat === 'All' && !showDone && sec.hasSwitch));
+  ].filter((sec) => sec.list.length > 0);
 
   return (
     <div className="m-screen-stack">
@@ -57,7 +44,7 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
         )}
       </div>
 
-      <div className="m-filter-row" role="group" aria-label="Reminder categories">
+      <div className="m-filter-row m-scroll-row" role="group" aria-label="Reminder categories">
         {['All', 'Feeding', 'Health', 'Tasks'].map((c) => (
           <button
             key={c}
@@ -75,7 +62,7 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
           className={showDone ? 'm-filter-chip active' : 'm-filter-chip'}
           onClick={() => setShowDone(!showDone)}
         >
-          {showDone ? 'Done' : 'History'}
+          Done
         </button>
       </div>
 
@@ -83,7 +70,6 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
         <div className="m-card-list">
           {sections.map((sec) => {
             const SecIcon = sec.Icon;
-            const enabled = switches[sec.key] !== false;
             return (
               <section key={sec.key} className="m-planner-group">
                 <div className="m-group-head">
@@ -91,21 +77,9 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
                     <SecIcon size={14} />
                   </span>
                   <h2>{sec.label}</h2>
-                  {sec.hasSwitch && (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      aria-label={`Toggle ${sec.label}`}
-                      className={enabled ? 'm-switch on' : 'm-switch'}
-                      onClick={() => toggleGroup(sec.key)}
-                    >
-                      <span />
-                    </button>
-                  )}
                 </div>
 
-                {sec.list.length ? sec.list.map((r) => {
+                {sec.list.map((r) => {
                   const claimant = state.members.find((person) => person.id === r.claimedBy);
                   const due = !r.done && Date.parse(r.due) <= tick;
                   const isTask = sec.key === 'Tasks';
@@ -118,15 +92,13 @@ export default function MobilePlanner({ reminders, openRem, tick, state, canEdit
                       )}
                       <span className="m-rem-copy">
                         <strong>{r.title}</strong>
-                        <span>{dateLabel(r.due)}, {clock(r.due)}{claimant ? ` · ${claimant.name}` : ''}</span>
+                        <span>{dueDay(r.due)}, {clock(r.due)}{claimant ? ` · ${claimant.name}` : ''}</span>
                       </span>
                       {due && <span className="m-due-dot">Due</span>}
                       <ChevronRight size={15} aria-hidden="true" />
                     </button>
                   );
-                }) : (
-                  <p className="m-group-empty">No {sec.key.toLowerCase()} reminders scheduled.</p>
-                )}
+                })}
               </section>
             );
           })}
