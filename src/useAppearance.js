@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useState} from 'react';
 
 export const palettes=[
   {id:'nursery',label:'Baby Days',detail:'Peach, buttercream and sky blue · Nursery layout'},
@@ -31,7 +31,7 @@ export function useAppearance(){
   const [motion,setMotion]=useState(()=>readPreference('lifelog-motion')!=='still');
   const [palette,setPalette]=useState(()=>asPalette(readPreference('lifelog-palette')));
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const theme=dark?'dark':'light';
     const movement=motion?'animated':'still';
     Object.assign(document.documentElement.dataset,{theme,motion:motion?'on':'off',palette});

@@ -65,7 +65,7 @@ const sectionIcons = {
   reminder: { g: ['#f97316', '#ec4899'], p: 'M12 4a5 5 0 0 0-5 5v4l-1.5 2h13L17 13V9a5 5 0 0 0-5-5Zm-2 13a2 2 0 0 0 4 0' },
 };
 
-export function ThemeEmoji({kind='daily'}) {
+export function ThemeEmoji({kind='daily',icon:Icon}) {
   const spec=sectionIcons[kind]||sectionIcons.daily;
   const gid=React.useId();
   return <span className="theme-emoji theme-emoji-svg" aria-hidden="true">
@@ -78,7 +78,8 @@ export function ThemeEmoji({kind='daily'}) {
           </linearGradient>
         </defs>
         <rect width="24" height="24" rx="7" fill={`url(#${gid}-${index})`} opacity="1"/>
-        <path d={spec.p} transform="translate(1.8 1.8) scale(.85)" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        {Icon?<Icon x={5} y={5} size={14} color="white" strokeWidth={2.2}/>:
+          <path d={spec.p} transform="translate(1.8 1.8) scale(.85)" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
       </svg>
     </span>)}
   </span>;

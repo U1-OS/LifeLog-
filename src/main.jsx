@@ -28,6 +28,7 @@ import './lifelog-reframe.css';
 import './astra-ui.css';
 import './family.css';
 import './new-ui.css';
+import './shell.css';
 import AssistantDock from './AssistantDock.jsx';
 import {loadLocalePrefs} from './regionConfig.js';
 import {useReminderAlerts} from './reminderAlerts.js';
@@ -106,8 +107,8 @@ function PageHeader({route,tick,canEdit,onAdd}){
   return <div className="pagehead" data-mood={mood}>
     <PageAtmosphere/>
     <div className="pagehead-copy">
-      <div className="eyedate"><CalendarDays size={13}/>{id==='Overview'?stamp(tick,{weekday:'long',day:'numeric',month:'long'}):section}</div>
-      <div className="page-heading-line"><ThemeEmoji kind={mood}/><h1>{title||id}</h1></div>
+      <div className="eyedate">{section}</div>
+      <div className="page-heading-line"><ThemeEmoji kind={mood} icon={route.icon}/><h1>{title||id}</h1></div>
       {description&&<p>{description}</p>}
     </div>
     {canEdit&&action&&<button className="primary headadd" onClick={onAdd}><Plus size={17}/>{action==='reminder'?'Add reminder':'Add entry'}</button>}

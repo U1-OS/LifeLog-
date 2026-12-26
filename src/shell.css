@@ -1,0 +1,122 @@
+/* Desktop shell. Loaded last, so it has the final say on the canvas, the rail
+   and the page header. Earlier sheets each painted their own version of these. */
+
+/* One canvas for the whole window. main used to paint a second colour, which
+   left a seam beside the rail and a hard edge under short pages. */
+:root {
+  --shell-base:var(--bg);
+  --shell-glow-a:color-mix(in srgb,var(--ambient) 26%,transparent);
+  --shell-glow-b:color-mix(in srgb,var(--ambient-secondary) 24%,transparent);
+}
+:root[data-theme=dark] {
+  --shell-base:color-mix(in srgb,var(--bg) 36%,#0b0d14);
+  --shell-glow-a:color-mix(in srgb,var(--ambient) 17%,transparent);
+  --shell-glow-b:color-mix(in srgb,var(--ambient-secondary) 13%,transparent);
+}
+html {background:var(--shell-base);}
+:root[data-palette][data-theme] body {background:none;}
+@media screen {
+  body::before {
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:
+      radial-gradient(1000px 620px at 100% 0,var(--shell-glow-a),transparent 68%),
+      radial-gradient(900px 640px at 0 100%,var(--shell-glow-b),transparent 68%),
+      var(--shell-base);
+  }
+}
+:root[data-palette][data-theme] :is(.app,.app main) {background:none;}
+
+/* Baby Days at night mixed navy panels with mauve rows. Keep both in one plum family. */
+:root[data-palette=nursery][data-theme=dark] {
+  --paper:#2a2237;
+  --tint:#3b2c48;
+  --border:#4b3d59;
+  --nui-surface:#201a2c;
+  --nui-surface-elevated:#251e33;
+  --nui-surface-soft:#30273f;
+}
+:root[data-palette=nursery][data-theme=dark] .app :is(.pagehead,.day-heading.nui-today-banner) {
+  background:linear-gradient(120deg,#251e33 0%,#33213f 58%,#232a42 100%)!important;
+}
+
+/* Rail: labels shrink inside the rail instead of running under its edge. */
+:root .app .side nav,
+:root .app .side nav>div,
+:root .app .side .rail-settings-pages {min-width:0;grid-template-columns:minmax(0,1fr);}
+:root .app .side .nav {min-width:0;}
+:root .app .side .nav>span {min-width:0;flex:1;}
+:root .app .side .nav>svg {flex:none;}
+@media(min-width:841px) {
+  :root[data-palette=moonrise] .app .side,
+  :root[data-palette=tideline] .app .side {width:248px;}
+  :root[data-palette=moonrise] .app .workspace {margin-left:248px;}
+  :root[data-palette=tideline] .app .workspace {margin-right:248px;}
+}
+
+/* Cards that a page returns side by side in main keep the usual gap. */
+:root .app main>.card+.card {margin-top:18px;}
+
+/* Page header */
+:root .app .pagehead .eyedate {color:var(--sub);letter-spacing:.02em;}
+:root .app .pagehead .page-heading-line {display:flex;align-items:center;gap:12px;}
+:root .app .pagehead h1 {
+  font-size:clamp(28px,3vw,42px);
+  letter-spacing:-.035em;
+  line-height:1.1;
+}
+
+/* Themes with an illustrated hero show the illustration alone. The nursery
+   photo used to bleed through it. */
+:root:not([data-palette=nursery]) .app .today-lead .hero-media-frame .care-hero-art {display:none;}
+:root:not([data-palette=nursery]) .app .today-lead .hero-media-frame {width:74%;}
+:root:not([data-palette=nursery]) .app .care-hero .life-scene {
+  z-index:0;
+  mask-image:linear-gradient(90deg,transparent 4%,#000 62%);
+}
+:root:not([data-palette=nursery]) .app .care-hero .life-scene .land {width:100%;}
+/* The hero has its own picture element, so skip the second download. */
+:root .app .care-hero.hero:not(.care-hero-pregnancy)::after {background-image:none;}
+
+/* Health reports: summary on the left, brief and entries beside it. */
+@media(min-width:1020px) {
+  :root[data-palette] .app .report-layout {
+    grid-template-columns:minmax(280px,.8fr) minmax(0,1.7fr);
+    grid-template-rows:auto 1fr;
+    gap:18px;
+  }
+  :root .app .report-layout>.report-cover {grid-column:1;grid-row:1/span 2;position:sticky;top:88px;}
+  :root .app .report-layout>:not(.report-cover) {grid-column:2;}
+}
+
+/* Appearance switch sits beside its label. */
+:root .app label.appearance-row {display:flex;flex-wrap:nowrap;}
+:root .app .appearance-row input[type=checkbox] {
+  appearance:none;
+  flex:none;
+  position:relative;
+  width:46px;
+  height:28px;
+  padding:0;
+  border:1px solid var(--muted);
+  border-radius:99px;
+  background:var(--tint);
+  cursor:pointer;
+}
+:root .app .appearance-row input[type=checkbox]::before {
+  content:"";
+  position:absolute;
+  inset:4px auto 4px 4px;
+  width:18px;
+  border-radius:50%;
+  background:var(--muted);
+  transition:translate .18s ease;
+}
+:root .app .appearance-row input[type=checkbox]:checked {background:var(--button);border-color:var(--button);}
+:root .app .appearance-row input[type=checkbox]:checked::before {background:#fff;translate:18px 0;}
+@media(forced-colors:active) {
+  :root .app .appearance-row input[type=checkbox] {appearance:auto;}
+}

@@ -1,5 +1,6 @@
 import {readFileSync,statSync} from 'node:fs';
 import {dirname,extname,resolve,sep} from 'node:path';
+import {brotliCompressSync,constants,gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {fail,fields} from './validation.js';
 
@@ -64,8 +65,58 @@ export function serveAsset(request,response,path){
     serveAudio(request,response,filename,info.size);
     return;
   }
-  response.writeHead(200,{'Content-Type':type});
-  response.end(request.method==='HEAD'?undefined:readFileSync(filename));
+  const headers={'Content-Type':type,...cachePolicy(filename,type,info)};
+  if(headers.ETag&&(request.headers['if-none-match']||'').split(/,\s*/).includes(headers.ETag)){
+    response.writeHead(304,headers);
+    response.end();
+    return;
+  }
+  let body;
+  if(compressible.has(type)){
+    headers.Vary='Accept-Encoding';
+    const encoding=preferredEncoding(request.headers['accept-encoding']);
+    if(encoding){
+      headers['Content-Encoding']=encoding;
+      body=compressed(filename,info,encoding);
+    }
+  }
+  body??=readFileSync(filename);
+  headers['Content-Length']=body.length;
+  response.writeHead(200,headers);
+  response.end(request.method==='HEAD'?undefined:body);
+}
+
+// Only public build files are compressed or cached. API replies keep no-store.
+const compressible=new Set(['text/html','text/javascript','text/css','image/svg+xml','application/wasm','application/manifest+json','application/json']);
+const compressedFiles=new Map();
+
+function cachePolicy(filename,type,info){
+  // Pages and service workers must always come from the current build.
+  if(type==='text/html'||/[\\/]sw\.js$/.test(filename))return {};
+  // Vite puts a content hash in these names, so a changed file has a new address.
+  if(/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.\w+$/.test(filename)){
+    return {'Cache-Control':'private, max-age=31536000, immutable'};
+  }
+  // Weak, because the compressed and plain copies share one tag.
+  return {'Cache-Control':'private, no-cache',ETag:`W/"${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}"`};
+}
+
+function preferredEncoding(header=''){
+  const accepted=new Set(header.split(',').map(part=>part.trim().split(/\s*;\s*/))
+    .filter(([,weight])=>!/^q=0(\.0*)?$/.test(weight||'')).map(([name])=>name.toLowerCase()));
+  return ['br','gzip'].find(name=>accepted.has(name));
+}
+
+function compressed(filename,info,encoding){
+  const key=encoding+':'+filename;
+  const saved=compressedFiles.get(key);
+  if(saved?.mtimeMs===info.mtimeMs&&saved.size===info.size)return saved.body;
+  const source=readFileSync(filename);
+  const body=encoding==='br'
+    ?brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:5,[constants.BROTLI_PARAM_SIZE_HINT]:source.length}})
+    :gzipSync(source);
+  compressedFiles.set(key,{mtimeMs:info.mtimeMs,size:info.size,body});
+  return body;
 }
 
 function serveAudio(request,response,filename,size){

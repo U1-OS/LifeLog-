@@ -1,7 +1,7 @@
 /* LifeLog Flagship Redesign — Warm Porcelain Sanctuary & Precision Paediatric Craft */
 
 :root {
-  --nui-font-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', system-ui, sans-serif;
+  --nui-font-display: Bricolage, 'DM Sans Variable', system-ui, sans-serif;
   --nui-font-body: 'DM Sans Variable', system-ui, -apple-system, sans-serif;
   --nui-canvas: #faf8f5;
   --nui-surface: rgba(255, 255, 255, 0.96);
