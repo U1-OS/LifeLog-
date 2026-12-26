@@ -67,9 +67,9 @@ test('awake guidance follows age, and never points to a time that has passed',()
   assert.equal(check(20).status,'before');
   assert.equal(check(20).windowStartMs,now+40*60000);
   assert.equal(check(75).status,'within');
-  assert.equal(check(200).status,'past');
-  assert.equal(check(800).status,'unknown');
-  assert.equal(check(800).windowStartMs,null);
+  assert.equal(check(170).status,'past');
+  assert.equal(check(200).status,'unknown');
+  assert.equal(check(200).windowStartMs,null);
   assert.equal(computeSleepFeedSync(child(10),[],{},now).status,'unknown');
   assert.equal(computeSleepFeedSync(child(10),sleep(20),{sleepTimers:{baby:{at:ago(5)}}},now).status,'asleep');
 });

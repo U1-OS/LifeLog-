@@ -6,8 +6,8 @@ const NEWBORN_SLEEP = 'https://raisingchildren.net.au/newborns/sleep/understandi
 const BABY_SLEEP = 'https://raisingchildren.net.au/babies/sleep/understanding-sleep/baby-sleep-2-12-months';
 const ALL_AGES = 'https://raisingchildren.net.au/newborns/sleep/understanding-sleep/about-sleep';
 const MINUTE = 60000;
-// Past this, a sleep was probably missed from the log.
-const STALE_MINUTES = 12 * 60;
+// Awake for this many times the usual range means a sleep was probably not logged.
+const MISSED_SLEEP_FACTOR = 2;
 
 // Raising Children Network ranges, checked December 2026.
 const GUIDES = [
@@ -37,7 +37,7 @@ export function computeSleepFeedSync(p, entries, state, now = Date.now()) {
 
   let status = 'before';
   if (activeTimer) status = 'asleep';
-  else if (awakeMinutes === null || awakeMinutes > STALE_MINUTES) status = 'unknown';
+  else if (awakeMinutes === null || awakeMinutes > guide.maxAwakeMin * MISSED_SLEEP_FACTOR) status = 'unknown';
   else if (awakeMinutes > guide.maxAwakeMin) status = 'past';
   else if (awakeMinutes >= guide.minAwakeMin) status = 'within';
 

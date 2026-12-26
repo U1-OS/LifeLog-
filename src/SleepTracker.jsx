@@ -11,7 +11,7 @@ import SleepMoment,{sleepMomentIso} from './SleepMoment.jsx';
 import './sleep-rhythm.css';
 
 const RED_NOSE='https://rednose.org.au/safe-sleep-and-safer-pregnancy/pregnancy-to-birth/six-safe-sleep-recommendations/';
-const syncStatus={asleep:'Asleep now',unknown:'Waiting for a recent sleep',before:'Recently awake',within:'Watch for tired signs',past:'Awake longer than usual for this age'};
+const syncStatus={asleep:'Asleep now',unknown:'Waiting for a recent sleep',before:'Recently awake',within:'Watch for tired signs',past:'Past the usual awake time'};
 
 function settleTime(sync){
   if(sync.status==='asleep')return 'Asleep now';
@@ -97,7 +97,7 @@ export default function SleepTracker({p,state,entries,canEdit,mutate,toast,openE
         <div><small>Recorded sessions</small><strong>{entries.filter(row=>row.type==='sleep'&&daily.some(day=>sleepOverlapOnDay(row,day.date)>0)).length}</strong></div>
         <div><small>Average on logged days</small><strong>{average.minutes===null?'—':duration(average.minutes)}</strong><small className="contextline">{average.days?'From '+average.days+(average.days===1?' full day':' full days'):'Ready after your first full day'}</small></div>
         <div><small>Longest logged day</small><strong>{duration(Math.max(...week.map(row=>row.minutes)))}</strong></div>
-        <div><small>This 7 days vs prior 7 days</small><strong>{duration(windowComparison.currentTotal)} vs {duration(windowComparison.previousTotal)}</strong><small className="contextline">{deltaLabel}</small></div>
+        <div><small>This 7 days vs prior 7 days</small><strong>{duration(windowComparison.currentTotal)}{windowComparison.previousTotal>0&&' vs '+duration(windowComparison.previousTotal)}</strong><small className="contextline">{deltaLabel}</small></div>
         <div><small>Daytime / Night split</small><strong>{duration(windowComparison.napTotal)} naps · {duration(windowComparison.nightTotal)} night</strong></div>
       </div>
       {guide&&<p className="contextline sleep-guide-line">{guide.label}: usually {guide.sleepHours}. <a href={guide.sleepSource} target="_blank" rel="noreferrer">Raising Children Network</a></p>}
@@ -110,7 +110,7 @@ export default function SleepTracker({p,state,entries,canEdit,mutate,toast,openE
       </div>
       <div className="sleep-pattern-grid">
         <div><small>Tired signs often show</small><strong>{settleTime(sleepFeedSync)}</strong><small className="contextline">{sleepFeedSync.guide.label}: after about {duration(sleepFeedSync.guide.minAwakeMin)} to {duration(sleepFeedSync.guide.maxAwakeMin)} awake</small></div>
-        <div><small>Awake for</small><strong>{sleepFeedSync.status==='asleep'||sleepFeedSync.status==='unknown'?'—':duration(sleepFeedSync.awakeMinutes)}</strong><small className="contextline">{sleepFeedSync.status==='unknown'?'Log the last sleep to see this':sleepFeedSync.lastSleep?'Last woke '+clock(sleepFeedSync.lastSleep.at):'Based on the timer'}</small></div>
+        <div><small>Awake for</small><strong>{sleepFeedSync.status==='asleep'||sleepFeedSync.status==='unknown'?'—':duration(sleepFeedSync.awakeMinutes)}</strong><small className="contextline">{sleepFeedSync.status==='unknown'?sleepFeedSync.lastSleep?'Last logged sleep ended '+clock(sleepFeedSync.lastSleep.at)+'. One may be missing.':'Log a sleep to see this':sleepFeedSync.lastSleep?'Last woke '+clock(sleepFeedSync.lastSleep.at):'Based on the timer'}</small></div>
         <div><small>Since last feed</small><strong>{sleepFeedSync.lastFeed?duration(sleepFeedSync.feedMinutes):'—'}</strong><small className="contextline">{sleepFeedSync.lastFeed?'Fed at '+clock(sleepFeedSync.lastFeed.at):'No feed logged yet'}</small></div>
       </div>
       <p className="contextline">Some babies are happy awake for longer. Follow your baby’s tired and hunger signs over the clock. <a href={sleepFeedSync.source} target="_blank" rel="noreferrer">Tired signs · Raising Children Network</a></p>
